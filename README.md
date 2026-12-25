@@ -158,7 +158,8 @@ Ağırlıklar ve eşikler bu projenin varsayımıdır; Sports Interactive resmi 
 FM27'de görev (Savunma/Destek/Hücum) yok. Her oyuncu topa sahipken ve top rakipteyken için ayrı rol alıyor.
 İki fazın rolleri ve Türkçe adları oyundan alındı; bek ile kanat bekin, kenar orta saha ile kanadın rolleri
 [AssMan rehberine](https://assman.ai/guides/fm-roles-explained) göre ayrıldı. Üçer anahtar özellik
-[Wonderkid Finder listesinden](https://wonderkidfinder.com/fm27/roles/) geliyor. Dizilişler oyunun "Hepsi" sekmeleriyle
+[Wonderkid Finder listesinden](https://wonderkidfinder.com/fm27/roles/) geliyor; oyundaki rol ekranı farklı bir liste gösteriyorsa ekran esas alınıyor
+(şimdilik Çalışkan Kanat Oyuncusu). Dizilişler oyunun "Hepsi" sekmeleriyle
 aynıdır. Oyun sistemlerinin varsayılan ayarları, takım talimatlarının İngilizce adları ve seçenekleri
 [FM27 taktik rehberi](https://allthings.how/fm27-how-tactics-work/), [FootballGPT](https://footballgpt.co/fm/fm27/tactics)
 ve [FM26 talimat rehberi](https://www.fmscout.com/a-fm26-team-instructions-guide.html) ile karşılaştırıldı.

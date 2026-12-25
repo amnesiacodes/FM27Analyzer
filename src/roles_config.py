@@ -2,7 +2,8 @@
 
 FM27'de görev (Savunma/Destek/Hücum) yoktur. Her oyuncu iki rol alır: biri takım topa
 sahipken (IP), biri top rakipteyken (OOP). Rol adları, mevkileri ve üçer anahtar özelliği
-https://wonderkidfinder.com/fm27/roles/ listesinden alınmıştır.
+https://wonderkidfinder.com/fm27/roles/ listesinden alınmıştır. Oyundaki rol ekranında görülen
+"Önemli Özellikler" bu listeden üstün gelir (GAME_KEYS).
 
 Anahtar özellikler 3x sayılır. 1.5x sayılan destek özellikleri ile fazların mevkilere
 göre payı bu projenin varsayımıdır; Sports Interactive resmi katsayı yayımlamaz.
@@ -84,9 +85,12 @@ class Role:
     def label(self, phase: str) -> str:
         return TURKISH[phase][self.name]
 
+    def key_attributes(self, phase: str) -> tuple[str, ...]:
+        return GAME_KEYS.get((phase, self.name), self.key)
+
     def weights(self, phase: str, position: str) -> dict[str, float]:
         support = _SUPPORT[ROLE_GROUP[position]][0 if phase == IP else 1].split()
-        return {**dict.fromkeys(support, PREFERABLE), **dict.fromkeys(self.key, KEY)}
+        return {**dict.fromkeys(support, PREFERABLE), **dict.fromkeys(self.key_attributes(phase), KEY)}
 
 
 def ip_share(position: str) -> float:
@@ -183,6 +187,11 @@ TURKISH: dict[str, dict[str, str]] = {
     },
 }
 
+
+# Oyundaki rol ekranının "Önemli Özellikler" listesi: (faz, rol) -> özellikler. Yalnızca ekranı görülen roller yazılır.
+GAME_KEYS: dict[tuple[str, str], tuple[str, ...]] = {
+    (OOP, "Wide Midfielder"): ("decisions", "teamwork", "work_rate", "acceleration"),
+}
 
 BOTH = (IP, OOP)
 _ROLE_ROWS: dict[str, list[tuple]] = {

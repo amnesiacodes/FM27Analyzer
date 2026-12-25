@@ -14,7 +14,8 @@ from src.exports import latest_export
 from src.instructions_config import SETTINGS
 from src.parser import ATTRIBUTES, MissingAttributesError, SquadParseError, parse_positions, parse_squad, to_attribute
 from src.roles_config import (
-    BY_KEY, IP, IP_FORMATIONS, OOP, OOP_FORMATIONS, PLAY_STYLES, ROLE_GROUP, ROLES, TURKISH, role_menus, roles_for,
+    BY_KEY, GAME_KEYS, IP, IP_FORMATIONS, KEY, OOP, OOP_FORMATIONS, PLAY_STYLES, ROLE_GROUP, ROLES,
+    TURKISH, role_menus, roles_for,
 )
 from src.tactic_engine import choose_tactics
 from src import visualizer
@@ -143,6 +144,14 @@ def test_roles_match_the_fm27_list():
     assert all(len(r.key) == 3 for r in ROLES.values())
     for position in ROLE_GROUP:
         assert all(set(ROLES[r].weights(p, position)) <= set(ATTRIBUTES) for p in (IP, OOP) for r in roles_for(position, p))
+
+
+def test_key_attributes_seen_in_the_game_win_for_their_phase_only():
+    role, seen = ROLES["Wide Midfielder"], {"decisions", "teamwork", "work_rate", "acceleration"}
+    keys = lambda phase: {name for name, w in role.weights(phase, "MR").items() if w == KEY}  # noqa: E731
+    assert role.label(OOP) == "Çalışkan Kanat Oyuncusu" and keys(OOP) == seen
+    assert keys(IP) == {"work_rate", "crossing", "stamina"}
+    assert all(name in ROLES and phase in ROLES[name].phases for phase, name in GAME_KEYS)
 
 
 def test_every_role_has_a_unique_turkish_name():

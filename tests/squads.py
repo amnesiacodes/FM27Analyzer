@@ -31,7 +31,7 @@ def squad_for(system: PlayStyle, ip: Formation, oop: Formation, rng: np.random.G
             keeper = slot.position == "GK"
             values = {a: level - 1.5 * line + rng.normal(0, 1.3) - 6 * (a in KEEPING and not keeper) for a in ATTRIBUTES}
             for phase, position in places:
-                for attribute in {a for role in roles_for(position, phase)[:3] for a in ROLES[role].key}:
+                for attribute in {a for role in roles_for(position, phase)[:3] for a in ROLES[role].key_attributes(phase)}:
                     values[attribute] += 1.2
             for metric, weight in system.needs.items():
                 if METRICS[metric].positions.intersection(positions):
