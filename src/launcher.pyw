@@ -33,7 +33,9 @@ BACKGROUND, PANEL, INK, INK_SOFT, ACCENT, ERROR = "#0E1512", "#1F2D26", "#F3F8F5
 # Başlatıcı kapanınca ya da çökünce stdin kapanır ve uygulama da kapanır; arkada gizli süreç kalmaz.
 SERVER = """
 import os, sys, threading
-threading.Thread(target=lambda: (sys.stdin.buffer.read(), os._exit(0)), daemon=True).start()
+pipe = os.dup(0)  # Windows'ta okunan stdin'e başka kod dokunursa kilitlenir; boruyu ayırıp yerine boş girdi koy
+os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+threading.Thread(target=lambda: (os.read(pipe, 1), os._exit(0)), daemon=True).start()
 from streamlit.web.cli import main
 sys.argv = ["streamlit", "run", "app.py", "--server.headless", "true", "--server.port", sys.argv[1]]
 main()
