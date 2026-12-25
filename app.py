@@ -185,7 +185,7 @@ def show_instructions(tactic: Tactic) -> None:
     """Oyundaki Takım Talimatları menüsü: aynı sekmeler, aynı sırada kartlar, karta basınca bütün seçenekler."""
     st.markdown("**Takım Talimatları**")
     st.caption("Kartlar oyundaki menüyle aynı sırada. Bütün seçenekleri görmek için kartın altındaki düğmeye bas. "
-               "Yanında \\* olan adlar henüz oyundan doğrulanmadı, oyunda biraz farklı yazabilir.")
+               "Yanında \\* olan adlar doğrulanamadı, oyunda biraz farklı yazabilir.")
     chosen = {item.key: item for item in tactic.instructions}
     for tab, phase in zip(st.tabs([IN_POSSESSION, OUT_OF_POSSESSION]), (IN_POSSESSION, OUT_OF_POSSESSION)):
         cards = [card for card in CARDS if card.phase == phase]

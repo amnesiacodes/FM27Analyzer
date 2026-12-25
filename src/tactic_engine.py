@@ -571,9 +571,6 @@ def build_instructions(system: PlayStyle, lineup: list[Assignment], starters: pd
     jumpers = rate(group("DC", "ST"), "heading", "jumping")
     if level is not None and jumpers and taker - level >= 2.5 and jumpers[1] >= 2.5:
         change("play_for_set_pieces", "play_for_set_pieces", f"En iyi duran topçu {taker}, stoper ve forvetlerin kafa/zıplama ortalaması {jumpers[0]:.1f}.")
-    elif jumpers and jumpers[1] <= 1.0 and chosen["play_for_set_pieces"] == "balanced":
-        change("play_for_set_pieces", "keep_ball_in_play",
-               f"Stoper ve forvetlerin kafa/zıplama ortalaması {jumpers[0]:.1f}, duran topta üstünlük yok.")
 
     # Topa sahipken: kalecinin hedefi
     centre_backs = _attr_mean(group("DC"), "passing", "first_touch", "decisions")
@@ -591,9 +588,9 @@ def build_instructions(system: PlayStyle, lineup: list[Assignment], starters: pd
             change("gk_distribution", "flanks", f"Kanatların kafa/zıplama/güç ortalaması {wide_air[0]:.1f}, uzun topu indirebilir.")
 
     # Zihniyetin belirledikleri
-    if step > _BALANCED:
-        change("time_wasting", "less_often", f"{mentality.value} zihniyet skoru korumaya oynamaz.")
-    elif step < _BALANCED and chosen["attacking_transition"] != "counter_attack":
+    if step < _BALANCED and chosen["attacking_transition"] == "counter_attack":
+        change("time_wasting", "standard", f"{mentality.value} zihniyet oyunu ağırdan alır, kontra atak fazla beklemez.")
+    elif step < _BALANCED:
         change("time_wasting", "more_often", f"{mentality.value} zihniyet skoru korumaya öncelik verir.")
         if chosen["tempo"] == "higher":
             change("tempo", "standard", f"{mentality.value} zihniyet yüksek tempoyla çelişir.")

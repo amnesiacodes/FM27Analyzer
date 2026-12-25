@@ -137,7 +137,7 @@ ekleyebilirsin.
   ilk 11'e göre değişir ve çelişenler uyumlu hale getirilir. Örneğin yavaş stoperlerle savunma hattı öne
   çekilmez. Değişen talimatın altında nedeni yazar.
   Menü oyundakiyle aynı sekme ve kart sırasını izler, her kartın altındaki düğme bütün seçenekleri açar. Yanında `*`
-  olan adlar henüz oyundan doğrulanmadı.
+  olan adlar doğrulanamadı, oyunda biraz farklı yazabilir.
 
 Ağırlıklar ve eşikler bu projenin varsayımıdır; Sports Interactive resmi katsayı yayımlamaz. Hepsi
 `src/roles_config.py`, `src/analyzer.py` ve `src/tactic_engine.py` içinde değiştirilebilir.
@@ -153,7 +153,8 @@ aynıdır. Oyun sistemlerinin varsayılan ayarları, takım talimatlarının İn
 ve [FM26 talimat rehberi](https://www.fmscout.com/a-fm26-team-instructions-guide.html) ile karşılaştırıldı.
 
 Rol adları `src/roles_config.py` içindeki `TURKISH` sözlüğünden değiştirilebilir. Talimat seçenekleri
-`data/team_instructions.json` dosyasında; oyun ekranından okunan adlar `src/instructions_config.py` içinde ve onların yerine geçer.
+`data/team_instructions.json` dosyasında; oyun ekranından okunan ve kaynaklardan
+doğrulanan adlar `src/instructions_config.py` içinde ve onların yerine geçer. Bu adların çoğu [FMMatchLens](https://github.com/osnsyc/FMMatchLens) ile karşılaştırıldı.
 
 ## Proje yapısı
 

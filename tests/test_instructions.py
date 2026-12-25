@@ -7,7 +7,9 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src.analyzer import DEPTH_GROUPS, team_profile
-from src.instructions_config import _SCREEN_CARDS, _SCREEN_OPTIONS, CARDS, IN_POSSESSION, SETTINGS
+from src.instructions_config import (
+    _LIKELY_OPTIONS, _SCREEN_CARDS, _SCREEN_OPTIONS, _SOURCED_OPTIONS, CARDS, IN_POSSESSION, SETTINGS,
+)
 from src.parser import ATTRIBUTE_GROUPS, parse_squad
 from src.roles_config import BY_KEY, IP_FORMATIONS, OOP_FORMATIONS, PLAY_STYLES
 from src.tactic_engine import _MENTALITIES, choose_tactics, depth_effects
@@ -73,7 +75,7 @@ def test_menu_matches_the_game():
         "Pas Anlayışı", "Tempo", "Hücum Genişliği", "Hücum Geçişi", "Maç İçindeki Serbestlik",
         "Zaman Geçirme", "Duran Top Kazanmaya Çalış", "Sabır", "Uzaktan Şutlar", "Orta Açış Şekli",
         "Dripling", "Destek Koşuları", "Oynanacak Bölge", "Pas Karşılama", "Oyun Kurulumu Stratejisi",
-        "Aut Atışları", "Kalecinin Topu Oyuna S… (Hız)", "Kalecinin Topu Oyuna S… (Hedef)",
+        "Aut Atışları", "Kalecinin Topu Oyuna Sokması (Hız)", "Kalecinin Topu Oyuna Sokması",
     ]
     assert names["Top Rakipteyken"] == [
         "Baskı Hattı", "Savunma Hattı", "Savunma Hattı Hareketliliği", "Pres Şiddeti", "Savunma Geçişi",
@@ -81,9 +83,11 @@ def test_menu_matches_the_game():
     ]
 
 
-def test_names_seen_in_the_game_replace_the_file():
-    for (setting, option), name in _SCREEN_OPTIONS.items():
-        assert SETTINGS[setting].options[option].name == name and SETTINGS[setting].options[option].confirmed
+def test_verified_names_replace_the_file():
+    assert not set(_SCREEN_OPTIONS) & set(_SOURCED_OPTIONS) and not set(_LIKELY_OPTIONS) & (set(_SCREEN_OPTIONS) | set(_SOURCED_OPTIONS))
+    for names, confirmed in ((_SCREEN_OPTIONS, True), (_SOURCED_OPTIONS, True), (_LIKELY_OPTIONS, False)):
+        for (setting, option), name in names.items():
+            assert (SETTINGS[setting].options[option].name, SETTINGS[setting].options[option].confirmed) == (name, confirmed)
     assert set(_SCREEN_CARDS) <= {c.key for c in CARDS}
 
 
