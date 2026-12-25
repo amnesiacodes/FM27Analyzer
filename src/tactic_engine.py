@@ -10,9 +10,10 @@ import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
 from .analyzer import DEPTH_GROUPS, METRICS, TeamProfile, role_score, team_profile
+from .instructions_config import SETTINGS, Option, Setting
 from .parser import ATTRIBUTE_GROUPS
 from .roles_config import (
-    BY_KEY, IP, OOP, OOP_FORMATIONS, PLAY_STYLES, POSITION_LABELS, ROLES, SUGGESTED, Formation, PlayStyle, Slot,
+    BY_KEY, IP, OOP, OOP_FORMATIONS, PLAY_STYLES, POSITION_LABELS, ROLES, SHORT_PASSING, SUGGESTED, Formation, PlayStyle, Slot,
     familiarity, ip_share, role_menus,
 )
 
@@ -35,8 +36,6 @@ CONTRAST_MARGIN = 2.0
 # o mevkiyi ortalamadan çok kullanan diziliş puan alır, az kullanan kaybeder.
 DEPTH_RULES = {"forvet": (3.0, 1.5), "kanat/ofansif orta saha": (1.5, 1.5), "merkez orta saha": (1.5, 2.5)}
 DEPTH_LIMIT = 4.0
-
-IN_POSSESSION, TRANSITION, OUT_OF_POSSESSION = "Topa Sahipken", "Geçiş Oyununda", "Top Rakipteyken"
 
 
 @dataclass(frozen=True)
@@ -70,11 +69,17 @@ class Assignment:
 
 @dataclass(frozen=True)
 class Instruction:
-    phase: str
-    name: str
-    value: str
-    english: str  # oyundaki İngilizce karşılığı
+    setting: Setting
+    option: Option
     reason: str = ""  # kadro verisi yüzünden şablondan sapıldıysa nedeni
+
+    @property
+    def key(self) -> str:
+        return self.setting.key
+
+    @property
+    def value(self) -> str:
+        return self.option.key
 
 
 @dataclass(frozen=True)
@@ -421,147 +426,6 @@ def _mentality_step(mentality: Mentality) -> int:
 
 
 # --- Takım talimatları -------------------------------------------------------------
-# anahtar -> (faz, talimat adı, oyundaki İngilizce adı, {seçenek: (Türkçe, oyundaki İngilizce karşılığı)})
-_FIELDS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
-    "passing": (IN_POSSESSION, "Pas Şekli", "Passing Directness", {
-        "short": ("Daha Kısa", "Shorter"),
-        "balanced": ("Dengeli", "Balanced"),
-        "direct": ("Daha Direkt", "More Direct"),
-    }),
-    "tempo": (IN_POSSESSION, "Tempo", "Tempo", {
-        "low": ("Daha Düşük", "Lower"),
-        "standard": ("Standart", "Standard"),
-        "high": ("Daha Yüksek", "Higher"),
-    }),
-    "width": (IN_POSSESSION, "Hücum Genişliği", "Attacking Width", {
-        "narrow": ("Daha Dar", "Narrower"),
-        "standard": ("Standart", "Standard"),
-        "wide": ("Daha Geniş", "Wider"),
-    }),
-    "build_up": (IN_POSSESSION, "Oyun Kurma", "Build-Up Strategy", {
-        "short": ("Presi Pasla Aş", "Play Through Press"),
-        "mixed": ("Karışık", "Balanced"),
-        "direct": ("Presin Üstünden Oyna", "Bypass Press"),
-    }),
-    "patience": (IN_POSSESSION, "Pas Sabrı", "Patience", {
-        "box": ("Ceza Sahasına Paslaşarak Gir", "Work Ball Into Box"),
-        "standard": ("Sabırlı Oyna / Standart", "Standard"),
-        "early": ("Erken Orta Yap", "Hit Early Crosses"),
-    }),
-    "cross": (IN_POSSESSION, "Orta Şekli", "Crossing Style", {
-        "low": ("Yerden Orta", "Low Crosses"),
-        "balanced": ("Dengeli", "Balanced"),
-        "high": ("Yüksek Orta", "High Crosses"),
-    }),
-    "shots": (IN_POSSESSION, "Uzaktan Şutlar", "Shots From Distance", {
-        "more": ("Gördüğün Yerden Vur", "Encourage"),
-        "standard": ("Standart", "Standard"),
-        "less": ("Daha Az Şut Çek", "Discourage"),
-    }),
-    "dribble": (IN_POSSESSION, "Dripling", "Dribbling", {
-        "more": ("Daha Fazla Dripling Yap", "Encourage"),
-        "standard": ("Standart", "Standard"),
-        "less": ("Daha Az Dripling Yap", "Discourage"),
-    }),
-    "support": (IN_POSSESSION, "Destek Koşuları", "Supporting Runs", {
-        "left": ("Sol Kanattan Bindirme Yap", "Overlap Left"),
-        "right": ("Sağ Kanattan Bindirme Yap", "Overlap Right"),
-        "both": ("Sol ve Sağ Kanattan Bindirme Yap", "Overlap Both Flanks"),
-        "inside": ("İç Koridordan Koşular (Underlap)", "Underlap Both Flanks"),
-        "standard": ("Standart", "Balanced"),
-    }),
-    "focus": (IN_POSSESSION, "Oynanacak Bölge", "Progress Through", {
-        "left": ("Sol Kanattan Oyna", "Left"),
-        "right": ("Sağ Kanattan Oyna", "Right"),
-        "middle": ("Merkezden Oyna", "Middle"),
-        "flanks": ("Kanatları Kullan", "Both Flanks"),
-        "standard": ("Standart", "Balanced"),
-    }),
-    "reception": (IN_POSSESSION, "Pas Karşılama", "Pass Reception", {
-        "space": ("Boş Alanlara Pas At", "Pass Into Space"),
-        "feet": ("Ayağa Pas İste", "Pass To Feet"),
-        "standard": ("Standart", "Balanced"),
-    }),
-    "freedom": (IN_POSSESSION, "Maç İçi Serbestlik", "Creative Freedom", {
-        "less": ("Daha Disiplinli Ol", "More Disciplined"),
-        "standard": ("Standart", "Standard"),
-        "more": ("Daha Yaratıcı Oyna", "More Expressive"),
-    }),
-    "time": (IN_POSSESSION, "Zaman Geçirme", "Time Wasting", {
-        "less": ("Daha Az", "Less Often"),
-        "standard": ("Bazen", "Standard"),
-        "more": ("Daha Sık", "More Often"),
-    }),
-    "set_piece": (IN_POSSESSION, "Duran Top Kazanmaya Çalışmak", "Play For Set Pieces", {
-        "yes": ("Evet (Duran Top Kazanmaya Çalış)", "Play For Set Pieces"),
-        "no": ("Hayır (Standart)", "Standard"),
-    }),
-    "won": (TRANSITION, "Hücum Geçişi", "Attacking Transition", {
-        "counter": ("Kontra Atağa Kalk", "Counter-Attack"),
-        "standard": ("Standart", "Standard"),
-        "hold": ("Dağılımı Koru", "Hold Shape"),
-    }),
-    "lost": (TRANSITION, "Savunma Geçişi", "Defensive Transition", {
-        "press": ("Karşı Pres", "Counter-Press"),
-        "standard": ("Standart", "Standard"),
-        "regroup": ("Yerleş", "Regroup"),
-    }),
-    "gk_target": (TRANSITION, "Top Kalecideyken: Dağıtım Hedefi", "GK Distribution", {
-        "short": ("Defans Oyuncularına Kısa Oyna", "Centre-Backs"),
-        "mixed": ("Beklere Yuvarla", "Full-Backs"),
-        "long": ("Hedef Forvete Uzun Oyna", "Target Forward"),
-    }),
-    "goal_kicks": (TRANSITION, "Top Kalecideyken: Aut Atışları", "Goal Kicks", {
-        "short": ("Kısa Pasla Başla", "Short"),
-        "mixed": ("Karışık", "Mixed"),
-        "long": ("Uzun Oyna", "Long"),
-    }),
-    "gk_speed": (TRANSITION, "Top Kalecideyken: Oyuna Sokma Hızı", "GK Distribution (Speed)", {
-        "slow": ("Tempoyu Düşür", "Slow Pace Down"),
-        "standard": ("Standart", "Balanced"),
-        "fast": ("Hızlı Başlat (Oyunu Hemen Kur)", "Distribute Quickly"),
-    }),
-    "engage": (OUT_OF_POSSESSION, "Pres Hattı", "Line of Engagement", {
-        "high": ("Önde Pres", "High Press"),
-        "mid": ("Orta Blok", "Mid Block"),
-        "low": ("Alçak Blok", "Low Block"),
-    }),
-    "line": (OUT_OF_POSSESSION, "Savunma Hattı", "Defensive Line", {
-        "low": ("Daha Geride", "Lower"),
-        "standard": ("Standart", "Standard"),
-        "high": ("Daha Önde", "Higher"),
-    }),
-    "offside": (OUT_OF_POSSESSION, "Savunma Hattı Hareketliliği", "Defensive Line Behaviour", {
-        "trap": ("Ofsayt Taktiği / Öne Çık", "Step Up More"),
-        "balanced": ("Standart", "Balanced"),
-        "drop": ("Derine İnip Kademe Yap", "Drop Off More"),
-    }),
-    "press": (OUT_OF_POSSESSION, "Pres Şiddeti", "Trigger Press", {
-        "less": ("Daha Az", "Less Often"),
-        "balanced": ("Dengeli", "Balanced"),
-        "more": ("Daha Sık", "More Often"),
-    }),
-    "trap": (OUT_OF_POSSESSION, "Pres Odağı", "Pressing Trap", {
-        "outside": ("Dışarıya Yönlendir (Kenarlara Sıkıştır)", "Trap Outside"),
-        "inside": ("İçeriye Yönlendir (Merkezde Sıkıştır)", "Trap Inside"),
-        "standard": ("Standart", "Balanced"),
-    }),
-    "tackle": (OUT_OF_POSSESSION, "Topa Müdahale Ederken", "Tackling", {
-        "ease": ("Topa Müdahale Etme / Ayakta Kal", "Stay On Feet"),
-        "standard": ("Standart", "Standard"),
-        "hard": ("Daha Sert Müdahale Et", "Get Stuck In"),
-    }),
-    "cross_def": (OUT_OF_POSSESSION, "Rakibe Orta Fırsatı", "Cross Engagement", {
-        "stop": ("Ortaları Engelle", "Stop Crosses"),
-        "standard": ("Standart", "Balanced"),
-        "invite": ("Rakibe Orta Şansı Tanı", "Invite Crosses"),
-    }),
-    "gk_press": (OUT_OF_POSSESSION, "Rakip Kaleci Top Dağıtımı", "Short Goalkeeper Distribution", {
-        "yes": ("Evet (Rakip Kalecinin Kısa Oynamasını Engelle)", "Yes"),
-        "no": ("Hayır (Standart)", "No"),
-    }),
-}
-
 _LEFT, _RIGHT = ("DL", "WBL", "ML", "AML"), ("DR", "WBR", "MR", "AMR")
 _CENTRE = ("DM", "MC", "AMC")
 _WIDE_ATTACK = ("ML", "MR", "AML", "AMR")
@@ -586,10 +450,7 @@ def build_instructions(system: PlayStyle, lineup: list[Assignment], starters: pd
     `starters` lineup ile aynı sıradadır. "Takım seviyesi" ilk 11'in saha oyuncularının tüm özellik ortalamasıdır;
     yeni talimatlar ona göre kıyaslanır, böylece alt lig kadrosu her konuda "zayıf" sayılmaz.
     """
-    chosen = {
-        key: next(v for v in ("standard", "balanced", "mixed", "mid", "no") if v in values)
-        for key, (*_, values) in _FIELDS.items()
-    } | system.base
+    chosen = {key: setting.default for key, setting in SETTINGS.items()} | system.base
     reasons: dict[str, str] = {}
     positions = [a.ip_slot.position for a in lineup]
     defending = [a.oop_slot.position for a in lineup]
@@ -601,6 +462,11 @@ def build_instructions(system: PlayStyle, lineup: list[Assignment], starters: pd
         if chosen[key] != value and key not in system.core:
             chosen[key] = value
             reasons[key] = reason
+
+    def push(key: str, value: str, reason: str) -> None:
+        """Aynı yönde bir kademe daha ileri gider; yönü değiştirmediği için sistemin özünde de kullanılabilir."""
+        chosen[key] = value
+        reasons[key] = reason
 
     def rate(rows: pd.DataFrame, *attributes: str) -> tuple[float, float] | None:
         """(ortalama, takım seviyesinden farkı)"""
@@ -614,45 +480,45 @@ def build_instructions(system: PlayStyle, lineup: list[Assignment], starters: pd
 
     # Topa sahipken: pas ve oyun kurma
     passing = _attr_mean(outfield, "passing", "first_touch")
-    if passing is not None and passing < 11.5 and chosen["passing"] == "short":
+    if passing is not None and passing < 11.5 and chosen["passing_directness"] in SHORT_PASSING:
         why = f"İlk 11'in pas/ilk kontrol ortalaması {passing:.1f}."
-        change("passing", "balanced", why)
-        change("build_up", "mixed", why)
-        change("gk_target", "mixed", why)
+        change("passing_directness", "balanced", why)
+        change("build_up_strategy", "balanced", why)
+        change("gk_distribution", "balanced", why)
         change("goal_kicks", "mixed", why)
-        change("patience", "standard", why)
+        change("patience", "balanced", why)
     kicking = _attr_mean(keeper, "passing", "first_touch", "kicking")
     if kicking is not None and kicking < 9.5 and chosen["goal_kicks"] == "short":
         why = f"Kalecinin ayak/pas ortalaması {kicking:.1f}."
-        change("gk_target", "mixed", why)
+        change("gk_distribution", "full_backs", why)
         change("goal_kicks", "mixed", why)
 
     # Topa sahipken: şut, dripling, serbestlik, pas karşılama
     if shooting := rate(group("MC", *_ATTACK), "long_shots"):
         why = f"Orta saha ve hücumun uzaktan şut ortalaması {shooting[0]:.1f}, takım seviyesi {level:.1f}."
-        if shooting[1] >= 0.8 and not (chosen["patience"] == "box" and "patience" in system.core):
-            change("shots", "more", why)
-            change("patience", "standard", "Uzaktan şut teşvik edildiği için her atakta ceza sahasına girmek beklenmez.")
+        if shooting[1] >= 0.8 and not (chosen["patience"] == "work_ball_into_box" and "patience" in system.core):
+            change("shots_from_distance", "encourage", why)
+            change("patience", "balanced", "Uzaktan şut teşvik edildiği için her atakta ceza sahasına girmek beklenmez.")
         elif shooting[1] <= -1.2:
-            change("shots", "less", why)
+            change("shots_from_distance", "discourage", why)
     if carrying := rate(attackers, "dribbling", "agility", "pace"):
         why = f"Hücumcuların dripling/çeviklik/hız ortalaması {carrying[0]:.1f}, takım seviyesi {level:.1f}."
         if carrying[1] >= 2.0:
-            change("dribble", "more", why)
+            change("dribbling", "encourage", why)
         elif carrying[1] <= 0.3:
-            change("dribble", "less", why)
+            change("dribbling", "discourage", why)
     if ideas := rate(group("MC", *_ATTACK), "flair", "vision", "decisions"):
         why = f"Orta saha ve hücumun özel yetenek/vizyon/karar ortalaması {ideas[0]:.1f}, takım seviyesi {level:.1f}."
         if ideas[1] >= 1.0 and step >= _BALANCED:
-            change("freedom", "more", why)
-        elif ideas[1] <= -0.3 or (step < _BALANCED and ideas[1] < 1.0 and chosen["won"] != "counter"):
-            change("freedom", "less", why if ideas[1] <= -0.3 else f"{mentality.value} zihniyet yerleşimi korumayı ister.")
+            change("creative_freedom", "more_expressive", why)
+        elif ideas[1] <= -0.3 or (step < _BALANCED and ideas[1] < 1.0 and chosen["attacking_transition"] != "counter_attack"):
+            change("creative_freedom", "more_disciplined", why if ideas[1] <= -0.3 else f"{mentality.value} zihniyet yerleşimi korumayı ister.")
     if speed := rate(attackers, "pace", "acceleration"):
         why = f"Hücumcuların hız ortalaması {speed[0]:.1f}, takım seviyesi {level:.1f}."
-        if speed[1] >= 2.0 and chosen["passing"] != "short":
-            change("reception", "space", why)
-        elif chosen["passing"] == "short" or speed[1] <= 0.3:
-            change("reception", "feet", why if speed[1] <= 0.3 else "Kısa pas oyununa uyuyor.")
+        if speed[1] >= 2.0 and chosen["passing_directness"] not in SHORT_PASSING:
+            change("pass_reception", "pass_into_space", why)
+        elif chosen["passing_directness"] in SHORT_PASSING or speed[1] <= 0.3:
+            change("pass_reception", "pass_to_feet", why if speed[1] <= 0.3 else "Kısa pas oyununa uyuyor.")
 
     # Topa sahipken: oyunun yönü ve destek koşuları
     def quality(*wanted: str) -> float | None:
@@ -662,52 +528,74 @@ def build_instructions(system: PlayStyle, lineup: list[Assignment], starters: pd
     has_wings = any(p in _WIDE_ATTACK or p in ("WBL", "WBR") for p in positions)
     left, right, centre = quality(*_LEFT), quality(*_RIGHT), quality(*_CENTRE)
     why = f"Rol uyumu: sol kanat %{left:.0f}, merkez %{centre:.0f}, sağ kanat %{right:.0f}."
-    if chosen["patience"] == "early" and "patience" in system.core:
+    if chosen["patience"] == "hit_early_crosses" and "patience" in system.core:
         pass  # ortayla oynayan sistem oyunu merkeze daraltmaz
     elif not has_wings or centre - max(left, right) >= SIDE_MARGIN:
-        change("focus", "middle", why if has_wings else "Dizilişte kanat oyuncusu yok, sayı üstünlüğü merkezde.")
+        change("progress_through", "middle", why if has_wings else "Dizilişte kanat oyuncusu yok, sayı üstünlüğü merkezde.")
     elif min(left, right) - centre >= SIDE_MARGIN:
-        change("focus", "flanks", why)
+        change("progress_through", "both_flanks", why)
     elif abs(left - right) >= SIDE_MARGIN:
-        change("focus", "left" if left > right else "right", why)
+        change("progress_through", "left" if left > right else "right", why)
 
-    runners = {}
-    for side, full_back, winger in (("left", "DL", ("ML", "AML")), ("right", "DR", ("MR", "AMR"))):
-        engine_rate = rate(group(full_back), "pace", "stamina", "crossing")
-        inside = any(a.ip_slot.position == full_back and a.ip_role in _INVERTED for a in lineup)
-        if engine_rate and engine_rate[1] >= 0.5 and not inside:
-            runners[side] = engine_rate[0]
-    if chosen["engage"] != "low" and step >= _BALANCED:
-        hugging = [a for a in lineup if a.ip_slot.position in _WIDE_ATTACK and a.ip_role in ("Winger", "Wide Midfielder")]
-        backs_pass = rate(group("DL", "DR"), "passing", "first_touch", "off_the_ball")
-        if len(hugging) == 2 and backs_pass and backs_pass[1] >= 0.5:
-            change("support", "inside", f"Kanatlar çizgide kalıyor, beklerin pas/top kontrolü {backs_pass[0]:.1f}.")
-        elif runners:
-            side = "both" if len(runners) == 2 else next(iter(runners))
-            change("support", side, f"Beklerin hız/dayanıklılık/orta ortalaması {sum(runners.values()) / len(runners):.1f}, "
-                                    f"takım seviyesi {level:.1f}.")
+    if chosen["line_of_engagement"] != "low_block" and step >= _BALANCED:
+        runs: dict[str, dict[str, float]] = {"overlap": {}, "underlap": {}}
+        for side, full_back, wings in (("left", "DL", ("ML", "AML")), ("right", "DR", ("MR", "AMR"))):
+            engine_rate = rate(group(full_back), "pace", "stamina", "crossing")
+            passing_rate = rate(group(full_back), "passing", "first_touch", "off_the_ball")
+            inside = any(a.ip_slot.position == full_back and a.ip_role in _INVERTED for a in lineup)
+            hugging = any(a.ip_slot.position in wings and a.ip_role in ("Winger", "Wide Forward", "Wide Midfielder") for a in lineup)
+            if hugging and passing_rate and (inside or passing_rate[1] >= 0.5):
+                runs["underlap"][side] = passing_rate[0]
+            elif engine_rate and engine_rate[1] >= 0.5 and not inside:
+                runs["overlap"][side] = engine_rate[0]
+        for key, why in (("overlap", "Bindirecek bekin hız/dayanıklılık/orta ortalaması"),
+                         ("underlap", "Kanat çizgide kalıyor, bekin pas/top kontrolü ortalaması")):
+            if sides := runs[key]:
+                change(key, "both_flanks" if len(sides) == 2 else next(iter(sides)),
+                       f"{why} {sum(sides.values()) / len(sides):.1f}, takım seviyesi {level:.1f}.")
 
     # Topa sahipken: ortalar ve duran top
     aerial = _attr_mean(forwards, "heading", "jumping")
     if aerial is not None and aerial >= 14:
-        change("cross", "high", f"Santrafor(lar)ın kafa/zıplama ortalaması {aerial:.1f}.")
+        change("crossing_style", "floated_crosses", f"Santrafor(lar)ın kafa/zıplama ortalaması {aerial:.1f}.")
     elif aerial is not None and aerial < 11.5:
-        change("cross", "low", f"Santrafor(lar)ın kafa/zıplama ortalaması {aerial:.1f}.")
+        change("crossing_style", "low_crosses", f"Santrafor(lar)ın kafa/zıplama ortalaması {aerial:.1f}.")
+    elif (darting := rate(forwards, "off_the_ball", "anticipation", "acceleration")) and darting[1] >= 3.5:
+        change("crossing_style", "whipped_crosses",
+               f"Santrafor(lar)ın topsuz alan/önsezi/hızlanma ortalaması {darting[0]:.1f}, ortaya hamle yapabilir.")
     crossing = rate(group(*_LEFT, *_RIGHT), "crossing")
-    if chosen["cross"] == "high" and chosen["patience"] == "standard" and chosen["focus"] != "middle" \
+    if chosen["crossing_style"] in ("floated_crosses", "whipped_crosses") and chosen["patience"] == "balanced" and chosen["progress_through"] != "middle" \
             and crossing and crossing[1] >= 0.5:
-        change("patience", "early", f"Kanatların orta yapma ortalaması {crossing[0]:.1f}, forvetler havada güçlü.")
+        change("patience", "hit_early_crosses", f"Kanatların orta yapma ortalaması {crossing[0]:.1f}, forvetler ortaya uygun.")
     taker = max(outfield["corners"].max(), outfield["free_kicks"].max())
     jumpers = rate(group("DC", "ST"), "heading", "jumping")
     if level is not None and jumpers and taker - level >= 2.5 and jumpers[1] >= 2.5:
-        change("set_piece", "yes", f"En iyi duran topçu {taker}, stoper ve forvetlerin kafa/zıplama ortalaması {jumpers[0]:.1f}.")
+        change("play_for_set_pieces", "play_for_set_pieces", f"En iyi duran topçu {taker}, stoper ve forvetlerin kafa/zıplama ortalaması {jumpers[0]:.1f}.")
+    elif jumpers and jumpers[1] <= 1.0 and chosen["play_for_set_pieces"] == "balanced":
+        change("play_for_set_pieces", "keep_ball_in_play",
+               f"Stoper ve forvetlerin kafa/zıplama ortalaması {jumpers[0]:.1f}, duran topta üstünlük yok.")
+
+    # Topa sahipken: kalecinin hedefi
+    centre_backs = _attr_mean(group("DC"), "passing", "first_touch", "decisions")
+    makers = [a.player for a in lineup if a.ip_slot.position in ("DM", "MC") and "Playmaker" in a.ip_role]
+    maker = _attr_mean(starters[starters["name"].isin(makers)], "passing", "first_touch", "decisions")
+    if chosen["gk_distribution"] == "centre_backs" and maker and centre_backs and maker - centre_backs >= 3:
+        change("gk_distribution", "playmaker",
+               f"Oyun kurucunun pas/ilk kontrol/karar ortalaması {maker:.1f}, stoperlerin {centre_backs:.1f}.")
+    quick = speed is not None and speed[1] >= 2.0
+    if chosen["gk_distribution"] == "full_backs":
+        wide_air = rate(group(*_WIDE_ATTACK), "heading", "jumping", "strength")
+        if quick and chosen["attacking_transition"] == "counter_attack":
+            change("gk_distribution", "over_opposition_defence", f"Hücumcuların hız ortalaması {speed[0]:.1f}, kontrada arkaya koşabilir.")
+        elif wide_air and wide_air[1] >= 0.5:
+            change("gk_distribution", "flanks", f"Kanatların kafa/zıplama/güç ortalaması {wide_air[0]:.1f}, uzun topu indirebilir.")
 
     # Zihniyetin belirledikleri
     if step > _BALANCED:
-        change("time", "less", f"{mentality.value} zihniyet skoru korumaya oynamaz.")
-    elif step < _BALANCED and chosen["won"] != "counter":
-        change("time", "more", f"{mentality.value} zihniyet skoru korumaya öncelik verir.")
-        if chosen["tempo"] == "high":
+        change("time_wasting", "less_often", f"{mentality.value} zihniyet skoru korumaya oynamaz.")
+    elif step < _BALANCED and chosen["attacking_transition"] != "counter_attack":
+        change("time_wasting", "more_often", f"{mentality.value} zihniyet skoru korumaya öncelik verir.")
+        if chosen["tempo"] == "higher":
             change("tempo", "standard", f"{mentality.value} zihniyet yüksek tempoyla çelişir.")
 
     # Top rakipteyken: ikinci dizilişteki yerlere göre
@@ -715,69 +603,86 @@ def build_instructions(system: PlayStyle, lineup: list[Assignment], starters: pd
     back_pace = _attr_mean(backs, "pace", "acceleration")
     if back_pace is not None and back_pace < 11:
         why = f"Stoperlerin hız ortalaması {back_pace:.1f}, arkada boşluk bırakmak riskli."
-        if chosen["line"] == "high":
-            change("line", "standard", why)
-        if chosen["offside"] == "trap":
-            change("offside", "balanced", why)
-        elif chosen["line"] == "standard" and back_pace < 9:
-            change("offside", "drop", why)
+        if chosen["defensive_line"] == "higher":
+            change("defensive_line", "standard", why)
+        if chosen["defensive_line_behaviour"] == "step_up_more":
+            change("defensive_line_behaviour", "balanced", why)
+        elif chosen["defensive_line"] == "standard" and back_pace < 9:
+            change("defensive_line_behaviour", "drop_off_more", why)
+        if chosen["defensive_line"] == "lower" and back_pace < 10:
+            push("defensive_line", "much_lower", why)
+    elif back_pace is not None and back_pace >= 14.5 and chosen["defensive_line"] == "higher" and step >= _BALANCED:
+        push("defensive_line", "much_higher", f"Stoperlerin hız ortalaması {back_pace:.1f}, arkadaki boşluğu kapatabilir.")
     engine = _attr_mean(outfield, "work_rate", "stamina")
     if engine is not None and engine < 12.5:
         why = f"İlk 11'in çalışkanlık/dayanıklılık ortalaması {engine:.1f}."
-        if chosen["press"] == "more":
-            change("press", "balanced", why)
-        if chosen["lost"] == "press":
-            change("lost", "standard", why)
-        if chosen["engage"] == "high":
-            change("engage", "mid", why)
+        if chosen["trigger_press"] == "more_often":
+            change("trigger_press", "balanced", why)
+        if chosen["defensive_transition"] == "counter_press":
+            change("defensive_transition", "standard", why)
+        if chosen["line_of_engagement"] == "high_press":
+            change("line_of_engagement", "mid_block", why)
+        if chosen["trigger_press"] == "less_often" and engine < 11:
+            push("trigger_press", "much_less_often", why)
+        if chosen["tempo"] == "lower":
+            push("tempo", "much_lower", why)
+    elif engine is not None and engine >= 14.5:
+        why = f"İlk 11'in çalışkanlık/dayanıklılık ortalaması {engine:.1f}, sık prese dayanır."
+        if chosen["trigger_press"] == "more_often" and engine >= 15.5:
+            push("trigger_press", "much_more_often", why)
+        elif chosen["trigger_press"] == "balanced" and chosen["defensive_transition"] == "counter_press":
+            change("trigger_press", "more_often", why)
     fighters = group("DC", "DR", "DL", "WBR", "WBL", "DM", "MC", phase=OOP)
     tackling, calm = _attr_mean(fighters, "tackling", "aggression"), rate(fighters, "tackling", "decisions")
-    if chosen["tackle"] == "standard":
-        if tackling is not None and tackling >= 14 and chosen["press"] != "less":
-            change("tackle", "hard", f"Savunma ve orta sahanın top kapma/agresiflik ortalaması {tackling:.1f}.")
+    if chosen["tackling"] == "standard":
+        if tackling is not None and tackling >= 14 and chosen["trigger_press"] not in ("less_often", "much_less_often"):
+            change("tackling", "get_stuck_in", f"Savunma ve orta sahanın top kapma/agresiflik ortalaması {tackling:.1f}.")
         elif calm and calm[1] <= 0.3:
-            change("tackle", "ease", f"Savunma ve orta sahanın top kapma/karar ortalaması {calm[0]:.1f}, faul riski yüksek.")
-    if chosen["engage"] != "low":
+            change("tackling", "stay_on_feet", f"Savunma ve orta sahanın top kapma/karar ortalaması {calm[0]:.1f}, faul riski yüksek.")
+    if chosen["line_of_engagement"] != "low_block":
         centre_wins = rate(group("DM", "MC", phase=OOP), "tackling", "work_rate")
         side_wins = rate(group("DL", "DR", "WBL", "WBR", phase=OOP), "tackling", "work_rate")
         if centre_wins and side_wins:
             why = f"Top kapma/çalışkanlık: merkez {centre_wins[0]:.1f}, kenarlar {side_wins[0]:.1f}."
             if sum(p in _CENTRE for p in defending) >= 4:
-                change("trap", "inside", "Dizilişte merkezde dört oyuncu var, rakip kalabalığa çekilir.")
+                change("pressing_trap", "trap_inside", "Dizilişte merkezde dört oyuncu var, rakip kalabalığa çekilir.")
             elif centre_wins[0] - side_wins[0] >= 2:
-                change("trap", "inside", why)
-            elif side_wins[0] - centre_wins[0] >= 0.5 or chosen["engage"] == "high":
-                change("trap", "outside", why)
+                change("pressing_trap", "trap_inside", why)
+            elif side_wins[0] - centre_wins[0] >= 0.5 or chosen["line_of_engagement"] == "high_press":
+                change("pressing_trap", "trap_outside", why)
     if in_air := rate(backs, "heading", "jumping"):
         why = f"Stoperlerin kafa/zıplama ortalaması {in_air[0]:.1f}, takım seviyesi {level:.1f}."
         if in_air[1] <= 2.0:
-            change("cross_def", "stop", why)
+            change("cross_engagement", "stop_crosses", why)
         elif in_air[1] >= 3.5 and len(backs) == 3:
-            change("cross_def", "invite", why)
-    if chosen["engage"] == "high":
-        change("gk_press", "yes", "Önde pres, rakip kaleciyi uzun oynamaya zorlar.")
+            change("cross_engagement", "invite_crosses", why)
+    if chosen["line_of_engagement"] == "high_press":
+        change("short_goalkeeper_distribution", "yes", "Önde pres, rakip kaleciyi uzun oynamaya zorlar.")
 
     # Son uyum: birbiriyle çelişen talimat kalmasın
-    if chosen["focus"] == "middle" and chosen["width"] == "wide":
-        change("width", "standard", "Oyun merkeze yöneldiği için genişlik azaltıldı.")
-    if chosen["focus"] == "middle" and chosen["patience"] == "early":
-        change("patience", "standard", "Oyun merkeze yöneldiği için erken orta aranmaz.")
-    if chosen["shots"] == "less" and chosen["patience"] == "standard" and chosen["passing"] == "short":
-        change("patience", "box", "Uzaktan şut azaldığı için ceza sahasına pasla girilir.")
+    if chosen["progress_through"] == "middle" and not has_wings:
+        why = "Oyun merkezden kuruluyor ve dizilişte kanat oyuncusu yok."
+        if chosen["attacking_width"] == "narrower":
+            push("attacking_width", "much_narrower", why)
+        else:
+            change("attacking_width", "narrower", why)
+    elif chosen["progress_through"] == "both_flanks" and chosen["attacking_width"] == "standard":
+        change("attacking_width", "wider", "Oyun iki kanattan kurulduğu için saha genişletildi.")
+    if chosen["progress_through"] == "middle" and chosen["patience"] == "hit_early_crosses":
+        change("patience", "balanced", "Oyun merkeze yöneldiği için erken orta aranmaz.")
+    if chosen["shots_from_distance"] == "discourage" and chosen["patience"] == "balanced" and chosen["passing_directness"] in SHORT_PASSING:
+        change("patience", "work_ball_into_box", "Uzaktan şut azaldığı için ceza sahasına pasla girilir.")
     if chosen["goal_kicks"] == "long":
         if not (rate(forwards, "heading", "jumping", "strength") or (0, 0))[1] >= 0.5:
-            why = "Forvetler uzun topta güçlü değil."
-            change("gk_target", "mixed", why)
+            why = "Forvetler uzun topta güçlü değil" + (", ama arkaya koşacak kadar hızlı." if quick else ".")
+            change("gk_distribution", "over_opposition_defence" if quick else "full_backs", why)
             change("goal_kicks", "mixed", why)
-    if chosen["time"] == "more" or chosen["won"] == "hold":
-        change("gk_speed", "slow", "Zaman geçirme tercihiyle uyumlu." if chosen["time"] == "more" else "Dağılım korunurken acele edilmez.")
-    elif chosen["won"] == "counter":
-        change("gk_speed", "fast", "Kontra atak için top hızla oyuna girer.")
+    if chosen["time_wasting"] == "more_often" or chosen["attacking_transition"] == "hold_shape":
+        change("gk_distribution_speed", "slow_pace_down", "Zaman geçirme tercihiyle uyumlu." if chosen["time_wasting"] == "more_often" else "Dağılım korunurken acele edilmez.")
+    elif chosen["attacking_transition"] == "counter_attack":
+        change("gk_distribution_speed", "distribute_quickly", "Kontra atak için top hızla oyuna girer.")
 
-    return [
-        Instruction(phase, name, values[chosen[key]][0], f"{english}: {values[chosen[key]][1]}", reasons.get(key, ""))
-        for key, (phase, name, english, values) in _FIELDS.items()
-    ]
+    return [Instruction(setting, setting.options[chosen[key]], reasons.get(key, "")) for key, setting in SETTINGS.items()]
 
 
 # --- Gerekçe -----------------------------------------------------------------------

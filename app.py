@@ -10,9 +10,10 @@ import streamlit as st
 
 from src.analyzer import rate_players, team_profile, zone_depth
 from src.exports import latest_export
+from src.instructions_config import CARDS, IN_POSSESSION, OUT_OF_POSSESSION, Card, Option
 from src.parser import MissingAttributesError, ParsedSquad, SquadParseError, parse_squad
 from src.roles_config import IP, OOP, POSITION_LABELS, ROLES
-from src.tactic_engine import IN_POSSESSION, OUT_OF_POSSESSION, TRANSITION, Tactic, choose_tactics
+from src.tactic_engine import Instruction, Tactic, choose_tactics
 from src.visualizer import draw_tactic
 
 SAMPLE = Path(__file__).parent / "data" / "sample_squad.html"
@@ -174,13 +175,48 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
             hide_index=True, width="stretch", column_config={"Uyum": SCORE},
         )
 
+    show_instructions(tactic)
+
+
+CARDS_PER_ROW = 5  # oyundaki menüyle aynı
+
+
+def show_instructions(tactic: Tactic) -> None:
+    """Oyundaki Takım Talimatları menüsü: aynı sekmeler, aynı sırada kartlar, karta basınca bütün seçenekler."""
     st.markdown("**Takım Talimatları**")
-    for column, phase in zip(st.columns(3), (IN_POSSESSION, TRANSITION, OUT_OF_POSSESSION)):
-        with column.container(border=True, height="stretch"):
-            st.markdown(f"**{phase}**")
-            for item in (i for i in tactic.instructions if i.phase == phase):
-                notes = [item.english, plain(item.reason)] if item.reason else [item.english]
-                st.markdown("  \n".join([f"{item.name}: **{item.value}**", *(f":small[:gray[{n}]]" for n in notes)]))
+    st.caption("Kartlar oyundaki menüyle aynı sırada. Bütün seçenekleri görmek için kartın altındaki düğmeye bas. "
+               "Yanında \\* olan adlar henüz oyundan doğrulanmadı, oyunda biraz farklı yazabilir.")
+    chosen = {item.key: item for item in tactic.instructions}
+    for tab, phase in zip(st.tabs([IN_POSSESSION, OUT_OF_POSSESSION]), (IN_POSSESSION, OUT_OF_POSSESSION)):
+        cards = [card for card in CARDS if card.phase == phase]
+        with tab:
+            for start in range(0, len(cards), CARDS_PER_ROW):
+                for column, card in zip(st.columns(CARDS_PER_ROW), cards[start:start + CARDS_PER_ROW]):
+                    with column.container(border=True, height="stretch"):
+                        show_card(card, [chosen[setting.key] for setting in card.settings])
+
+
+def option_name(option: Option) -> str:
+    return plain(option.name if option.confirmed else f"{option.name} *")
+
+
+def show_card(card: Card, items: list[Instruction]) -> None:
+    st.markdown(f":small[:orange[**{plain(card.name)}**]]")
+    for item in items:
+        label = f"{plain(item.setting.name)}: " if len(items) > 1 else ""
+        st.markdown(f"{label}**{option_name(item.option)}**")
+    for item in items:
+        if item.reason:
+            st.caption(plain(item.reason))
+    with st.popover("Seçenekler", width="stretch"):
+        st.caption(f"{plain(card.english)}: {plain(card.summary)}")
+        for item in items:
+            if len(items) > 1:
+                st.markdown(f"**{plain(item.setting.name)}** ({plain(item.setting.english)})")
+            st.markdown("\n".join(
+                f"- {'✅ **' + option_name(o) + '**' if o is item.option else option_name(o)} :small[:gray[{plain(o.english)}]]"
+                for o in item.setting.options.values()
+            ))
 
 
 def show_without_attributes(message: str, parsed: ParsedSquad) -> None:

@@ -1,0 +1,357 @@
+{
+  "surum": "FM27",
+  "menu": "Takım Talimatları",
+  "kaynak": "https://footballgpt.co/fm/fm27/tactics",
+  "kaynakAciklamasi": {
+    "site": "Değer kaynak sayfada adıyla geçiyor.",
+    "ek": "Değer kaynak sayfada adıyla geçmiyor, ara veya nötr değer olarak eklendi. Oyundan kontrol edilmeli."
+  },
+  "kategoriler": [
+    {
+      "id": "topa_sahipken",
+      "ad": "Topa Sahipken",
+      "adEn": "In Possession",
+      "talimatlar": [
+        {
+          "id": "passing_directness",
+          "ad": "Pas Anlayışı",
+          "adEn": "Passing Directness",
+          "aciklama": "Kısa pas topu takımda tutar. Direkt pas topu hızlı ileri taşır ama top kaybını artırır.",
+          "secenekler": [
+            { "id": "much_shorter", "ad": "Çok Daha Kısa", "adEn": "Much Shorter", "kaynak": "site" },
+            { "id": "shorter", "ad": "Daha Kısa", "adEn": "Shorter", "kaynak": "site" },
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "ek" },
+            { "id": "more_direct", "ad": "Daha Direkt", "adEn": "More Direct", "kaynak": "site" },
+            { "id": "much_more_direct", "ad": "Çok Daha Direkt", "adEn": "Much More Direct", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "tempo",
+          "ad": "Tempo",
+          "adEn": "Tempo",
+          "aciklama": "Yüksek tempo pasları hızlandırır, isabet ve kondisyondan yer. Düşük tempo topu daha uzun tutar.",
+          "secenekler": [
+            { "id": "much_lower", "ad": "Çok Daha Düşük", "adEn": "Much Lower", "kaynak": "ek" },
+            { "id": "lower", "ad": "Daha Düşük", "adEn": "Lower", "kaynak": "site" },
+            { "id": "standard", "ad": "Standart", "adEn": "Standard", "kaynak": "ek" },
+            { "id": "higher", "ad": "Daha Yüksek", "adEn": "Higher", "kaynak": "site" },
+            { "id": "much_higher", "ad": "Çok Daha Yüksek", "adEn": "Much Higher", "kaynak": "ek" }
+          ]
+        },
+        {
+          "id": "attacking_width",
+          "ad": "Hücum Genişliği",
+          "adEn": "Attacking Width",
+          "aciklama": "Geniş oyun kapalı savunmayı açar. Dar oyun merkezi kalabalıklaştırır ve pas mesafesini kısaltır.",
+          "secenekler": [
+            { "id": "much_narrower", "ad": "Çok Daha Dar", "adEn": "Much Narrower", "kaynak": "site" },
+            { "id": "narrower", "ad": "Daha Dar", "adEn": "Narrower", "kaynak": "site" },
+            { "id": "standard", "ad": "Standart", "adEn": "Standard", "kaynak": "ek" },
+            { "id": "wider", "ad": "Daha Geniş", "adEn": "Wider", "kaynak": "site" },
+            { "id": "much_wider", "ad": "Çok Daha Geniş", "adEn": "Much Wider", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "attacking_transition",
+          "ad": "Hücum Geçişi",
+          "adEn": "Attacking Transition",
+          "aciklama": "Top kazanıldığında hemen kontraya çıkılacağını ya da düzenin korunacağını belirler.",
+          "secenekler": [
+            { "id": "counter_attack", "ad": "Kontratak Yap", "adEn": "Counter-Attack", "kaynak": "site" },
+            { "id": "standard", "ad": "Standart", "adEn": "Standard", "kaynak": "ek" },
+            { "id": "hold_shape", "ad": "Düzeni Koru", "adEn": "Hold Shape", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "creative_freedom",
+          "ad": "Maç İçindeki Özgürlük",
+          "adEn": "Creative Freedom",
+          "aciklama": "Oyuncuların plana ne kadar bağlı kalacağını belirler.",
+          "secenekler": [
+            { "id": "more_disciplined", "ad": "Daha Disiplinli", "adEn": "More Disciplined", "kaynak": "site" },
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "ek" },
+            { "id": "more_expressive", "ad": "Daha Özgür", "adEn": "More Expressive", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "time_wasting",
+          "ad": "Zaman Geçirme",
+          "adEn": "Time Wasting",
+          "aciklama": "Sık seçilirse skoru korurken oyunun yeniden başlaması ağırdan alınır.",
+          "secenekler": [
+            { "id": "less_often", "ad": "Daha Az", "adEn": "Less Often", "kaynak": "ek" },
+            { "id": "standard", "ad": "Standart", "adEn": "Standard", "kaynak": "ek" },
+            { "id": "more_often", "ad": "Daha Sık", "adEn": "More Often", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "play_for_set_pieces",
+          "ad": "Duran Top Kazanmaya Çalış",
+          "adEn": "Play for Set Pieces",
+          "aciklama": "Korner ve serbest vuruş kovalamak ile topu oyunda tutmak arasında seçim yapar.",
+          "secenekler": [
+            { "id": "keep_ball_in_play", "ad": "Topu Oyunda Tut", "adEn": "Keep Ball in Play", "kaynak": "site" },
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "ek" },
+            { "id": "play_for_set_pieces", "ad": "Duran Top Kazanmaya Çalış", "adEn": "Play for Set Pieces", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "patience",
+          "ad": "Sabır",
+          "adEn": "Patience",
+          "aciklama": "Net pozisyon beklemek ile topu erkenden ceza sahasına göndermek arasında seçim yapar.",
+          "secenekler": [
+            { "id": "work_ball_into_box", "ad": "Topu Ceza Sahasına Taşı", "adEn": "Work Ball Into Box", "kaynak": "site" },
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "ek" },
+            { "id": "hit_early_crosses", "ad": "Erken Orta Yap", "adEn": "Hit Early Crosses", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "shots_from_distance",
+          "ad": "Uzaktan Şut",
+          "adEn": "Shots from Distance",
+          "aciklama": "Takımın uzaktan şut deneme eğilimini belirler.",
+          "secenekler": [
+            { "id": "discourage", "ad": "Kaçın", "adEn": "Discourage", "kaynak": "site" },
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "ek" },
+            { "id": "encourage", "ad": "Teşvik Et", "adEn": "Encourage", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "crossing_style",
+          "ad": "Orta Türü",
+          "adEn": "Crossing Style",
+          "aciklama": "Havadan orta uzun forvetlere, sert orta topa hamle yapanlara, yerden orta kısa ve çabuk forvetlere uyar.",
+          "secenekler": [
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "ek" },
+            { "id": "floated_crosses", "ad": "Havadan Orta", "adEn": "Floated Crosses", "kaynak": "site" },
+            { "id": "whipped_crosses", "ad": "Sert Orta", "adEn": "Whipped Crosses", "kaynak": "site" },
+            { "id": "low_crosses", "ad": "Yerden Orta", "adEn": "Low Crosses", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "dribbling",
+          "ad": "Dribling",
+          "adEn": "Dribbling",
+          "aciklama": "Oyuncuların topla adam geçmeyi ne sıklıkta deneyeceğini belirler.",
+          "secenekler": [
+            { "id": "discourage", "ad": "Kaçın", "adEn": "Discourage", "kaynak": "site" },
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "site" },
+            { "id": "encourage", "ad": "Teşvik Et", "adEn": "Encourage", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "supporting_runs",
+          "ad": "Destek Koşuları",
+          "adEn": "Supporting Runs",
+          "aciklama": "Dıştan ve içten bindirmeler birbirinden bağımsız ayarlanır.",
+          "altAyarlar": [
+            {
+              "id": "overlap",
+              "ad": "Dıştan Bindirme",
+              "adEn": "Overlap",
+              "secenekler": [
+                { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "site" },
+                { "id": "left", "ad": "Sol", "adEn": "Left", "kaynak": "site" },
+                { "id": "right", "ad": "Sağ", "adEn": "Right", "kaynak": "site" },
+                { "id": "both_flanks", "ad": "Her İki Kanat", "adEn": "Both Flanks", "kaynak": "site" }
+              ]
+            },
+            {
+              "id": "underlap",
+              "ad": "İçten Bindirme",
+              "adEn": "Underlap",
+              "secenekler": [
+                { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "site" },
+                { "id": "left", "ad": "Sol", "adEn": "Left", "kaynak": "site" },
+                { "id": "right", "ad": "Sağ", "adEn": "Right", "kaynak": "site" },
+                { "id": "both_flanks", "ad": "Her İki Kanat", "adEn": "Both Flanks", "kaynak": "site" }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "progress_through",
+          "ad": "Oynanacak Bölge",
+          "adEn": "Progress Through",
+          "aciklama": "Seçilen bölgedeki oyuncular daha ileride konumlanır.",
+          "secenekler": [
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "site" },
+            { "id": "middle", "ad": "Merkez", "adEn": "Middle", "kaynak": "site" },
+            { "id": "left", "ad": "Sol", "adEn": "Left", "kaynak": "site" },
+            { "id": "right", "ad": "Sağ", "adEn": "Right", "kaynak": "site" },
+            { "id": "both_flanks", "ad": "Her İki Kanat", "adEn": "Both Flanks", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "pass_reception",
+          "ad": "Pas Karşılama",
+          "adEn": "Pass Reception",
+          "aciklama": "Ayağa pas kapalı savunmaya karşı sabırlı oyuna, boşluğa pas önde kurulan savunmaya karşı hızlı forvetlere uyar.",
+          "secenekler": [
+            { "id": "pass_to_feet", "ad": "Ayağa Pas", "adEn": "Pass to Feet", "kaynak": "site" },
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "site" },
+            { "id": "pass_into_space", "ad": "Boşluğa Pas", "adEn": "Pass Into Space", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "build_up_strategy",
+          "ad": "Oyun Kurma Stratejisi",
+          "adEn": "Build-Up Strategy",
+          "aciklama": "Rakip presin kısa paslarla mı yoksa uzun toplarla mı aşılacağını belirler.",
+          "secenekler": [
+            { "id": "play_through_press", "ad": "Presin İçinden Çık", "adEn": "Play Through Press", "kaynak": "site" },
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "ek" },
+            { "id": "bypass_press", "ad": "Presin Üzerinden Oyna", "adEn": "Bypass Press", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "gk_distribution",
+          "ad": "Kaleci Top Dağıtım Hedefi",
+          "adEn": "GK Distribution",
+          "aciklama": "Kalecinin topu kime ya da nereye göndereceğini belirler.",
+          "secenekler": [
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "ek" },
+            { "id": "centre_backs", "ad": "Stoperler", "adEn": "Centre-Backs", "kaynak": "site" },
+            { "id": "full_backs", "ad": "Bekler", "adEn": "Full-Backs", "kaynak": "site" },
+            { "id": "flanks", "ad": "Kanatlar", "adEn": "Flanks", "kaynak": "site" },
+            { "id": "over_opposition_defence", "ad": "Rakip Savunmanın Arkası", "adEn": "Over Opposition Defence", "kaynak": "site" },
+            { "id": "playmaker", "ad": "Oyun Kurucu", "adEn": "Playmaker", "kaynak": "site" },
+            { "id": "target_forward", "ad": "Hedef Forvet", "adEn": "Target Forward", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "gk_distribution_speed",
+          "ad": "Kaleci Top Dağıtım Hızı",
+          "adEn": "GK Distribution (Speed)",
+          "aciklama": "Kalecinin topu ne kadar çabuk oyuna sokacağını belirler.",
+          "secenekler": [
+            { "id": "slow_pace_down", "ad": "Oyunu Yavaşlat", "adEn": "Slow Pace Down", "kaynak": "site" },
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "site" },
+            { "id": "distribute_quickly", "ad": "Hızlı Dağıt", "adEn": "Distribute Quickly", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "goal_kicks",
+          "ad": "Aut Vuruşları",
+          "adEn": "Goal Kicks",
+          "aciklama": "Karışık seçilirse Pas Anlayışı ayarına uyar.",
+          "secenekler": [
+            { "id": "short", "ad": "Kısa", "adEn": "Short", "kaynak": "site" },
+            { "id": "mixed", "ad": "Karışık", "adEn": "Mixed", "kaynak": "site" },
+            { "id": "long", "ad": "Uzun", "adEn": "Long", "kaynak": "site" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "top_rakipteyken",
+      "ad": "Top Rakipteyken",
+      "adEn": "Out of Possession",
+      "talimatlar": [
+        {
+          "id": "line_of_engagement",
+          "ad": "Baskı Hattı",
+          "adEn": "Line of Engagement",
+          "aciklama": "Takımın prese sahanın neresinde başlayacağını belirler.",
+          "secenekler": [
+            { "id": "low_block", "ad": "Geride Blok", "adEn": "Low Block", "kaynak": "site" },
+            { "id": "mid_block", "ad": "Orta Blok", "adEn": "Mid Block", "kaynak": "site" },
+            { "id": "high_press", "ad": "Önde Pres", "adEn": "High Press", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "defensive_line",
+          "ad": "Savunma Hattı",
+          "adEn": "Defensive Line",
+          "aciklama": "Önde kurulan hat presi destekler ama hızlı stoper ister.",
+          "secenekler": [
+            { "id": "much_lower", "ad": "Çok Daha Geride", "adEn": "Much Lower", "kaynak": "site" },
+            { "id": "lower", "ad": "Daha Geride", "adEn": "Lower", "kaynak": "ek" },
+            { "id": "standard", "ad": "Standart", "adEn": "Standard", "kaynak": "ek" },
+            { "id": "higher", "ad": "Daha Önde", "adEn": "Higher", "kaynak": "site" },
+            { "id": "much_higher", "ad": "Çok Daha Önde", "adEn": "Much Higher", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "defensive_line_behaviour",
+          "ad": "Savunma Hattı Davranışı",
+          "adEn": "Defensive Line Behaviour",
+          "aciklama": "Savunmanın öne çıkma ya da geri çekilme eğilimini belirler.",
+          "secenekler": [
+            { "id": "drop_off_more", "ad": "Daha Çok Geri Çekil", "adEn": "Drop Off More", "kaynak": "site" },
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "site" },
+            { "id": "step_up_more", "ad": "Daha Çok Öne Çık", "adEn": "Step Up More", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "trigger_press",
+          "ad": "Pres Sıklığı",
+          "adEn": "Trigger Press",
+          "aciklama": "Presin yerini değil, ne sıklıkta yapılacağını belirler.",
+          "secenekler": [
+            { "id": "much_less_often", "ad": "Çok Daha Az", "adEn": "Much Less Often", "kaynak": "site" },
+            { "id": "less_often", "ad": "Daha Az", "adEn": "Less Often", "kaynak": "ek" },
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "ek" },
+            { "id": "more_often", "ad": "Daha Sık", "adEn": "More Often", "kaynak": "site" },
+            { "id": "much_more_often", "ad": "Çok Daha Sık", "adEn": "Much More Often", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "defensive_transition",
+          "ad": "Savunma Geçişi",
+          "adEn": "Defensive Transition",
+          "aciklama": "Top kaybedildiğinde hemen baskı yapılacağını ya da önce yerleşileceğini belirler.",
+          "secenekler": [
+            { "id": "counter_press", "ad": "Karşı Pres Yap", "adEn": "Counter-Press", "kaynak": "site" },
+            { "id": "standard", "ad": "Standart", "adEn": "Standard", "kaynak": "ek" },
+            { "id": "regroup", "ad": "Yerleşimi Al", "adEn": "Regroup", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "tackling",
+          "ad": "Topa Müdahale",
+          "adEn": "Tackling",
+          "aciklama": "Sert müdahale topu çabuk kazandırabilir ama faul ve kart riskini artırır.",
+          "secenekler": [
+            { "id": "stay_on_feet", "ad": "Ayakta Kal", "adEn": "Stay On Feet", "kaynak": "site" },
+            { "id": "standard", "ad": "Standart", "adEn": "Standard", "kaynak": "site" },
+            { "id": "get_stuck_in", "ad": "Sert Gir", "adEn": "Get Stuck In", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "short_goalkeeper_distribution",
+          "ad": "Kısa Kaleci Top Dağıtımı",
+          "adEn": "Short Goalkeeper Distribution",
+          "aciklama": "Evet seçilirse forvetler kaleciye yakın savunmacılara basar ve rakip kaleciyi uzun oynamaya zorlar.",
+          "secenekler": [
+            { "id": "no", "ad": "Hayır", "adEn": "No", "kaynak": "ek" },
+            { "id": "yes", "ad": "Evet", "adEn": "Yes", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "pressing_trap",
+          "ad": "Pres Odağı",
+          "adEn": "Pressing Trap",
+          "aciklama": "Rakibin taç çizgisine mi yoksa merkeze mi yönlendirileceğini belirler.",
+          "secenekler": [
+            { "id": "trap_outside", "ad": "Dışarı Yönlendir", "adEn": "Trap Outside", "kaynak": "site" },
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "ek" },
+            { "id": "trap_inside", "ad": "İçeri Yönlendir", "adEn": "Trap Inside", "kaynak": "site" }
+          ]
+        },
+        {
+          "id": "cross_engagement",
+          "ad": "Rakibe Orta Fırsatı",
+          "adEn": "Cross Engagement",
+          "aciklama": "Rakibin ortalarının engelleneceğini ya da bunlara izin verileceğini belirler.",
+          "secenekler": [
+            { "id": "stop_crosses", "ad": "Ortaları Engelle", "adEn": "Stop Crosses", "kaynak": "site" },
+            { "id": "balanced", "ad": "Dengeli", "adEn": "Balanced", "kaynak": "site" },
+            { "id": "invite_crosses", "ad": "Ortaya İzin Ver", "adEn": "Invite Crosses", "kaynak": "site" }
+          ]
+        }
+      ]
+    }
+  ]
+}

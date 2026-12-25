@@ -1,4 +1,5 @@
 """Zihniyet, takım talimatları ve kadro derinliğine göre diziliş seçimi."""
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -6,9 +7,10 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src.analyzer import DEPTH_GROUPS, team_profile
+from src.instructions_config import _SCREEN_CARDS, _SCREEN_OPTIONS, CARDS, IN_POSSESSION, SETTINGS
 from src.parser import ATTRIBUTE_GROUPS, parse_squad
 from src.roles_config import BY_KEY, IP_FORMATIONS, OOP_FORMATIONS, PLAY_STYLES
-from src.tactic_engine import _FIELDS, _MENTALITIES, choose_tactics, depth_effects
+from src.tactic_engine import _MENTALITIES, choose_tactics, depth_effects
 
 from .squads import best_tactics
 
@@ -41,6 +43,8 @@ def variants(squad: pd.DataFrame):
         ("pace stamina crossing", {"DL", "DR", "WBL", "WBR"}), ("passing first_touch off_the_ball", {"DL", "DR"}),
         ("tackling work_rate aggression", {"DM", "MC"}), ("tackling work_rate", {"DL", "DR", "WBL", "WBR"}),
         ("pace acceleration", {"DC"}), ("work_rate stamina", None), ("passing first_touch kicking", None),
+        ("passing first_touch off_the_ball", {"DL"}), ("passing first_touch off_the_ball", {"DR"}),
+        ("passing first_touch decisions vision", {"DM", "MC"}), ("off_the_ball anticipation acceleration", {"ST"}),
         ("finishing composure off_the_ball dribbling flair technique", WIDE | {"ST"}),
         ("tackling marking positioning reflexes handling", None),
         (everything, {"AML", "DL"}), (everything, {"AMR", "DR"}), (everything, {"AML", "AMR", "DL", "DR"}),
@@ -58,53 +62,80 @@ def tactics(squad):
     return [tactic for variant in variants(squad) for tactic in best_tactics(variant)]
 
 
+def given(tactic) -> dict[str, str]:
+    return {i.key: i.value for i in tactic.instructions}
+
+
+def test_menu_matches_the_game():
+    """Oyundaki iki sekmenin kartları, ekrandaki sırayla."""
+    names = {phase: [c.name for c in CARDS if c.phase == phase] for phase in (IN_POSSESSION, "Top Rakipteyken")}
+    assert names[IN_POSSESSION] == [
+        "Pas Anlayışı", "Tempo", "Hücum Genişliği", "Hücum Geçişi", "Maç İçindeki Serbestlik",
+        "Zaman Geçirme", "Duran Top Kazanmaya Çalış", "Sabır", "Uzaktan Şutlar", "Orta Açış Şekli",
+        "Dripling", "Destek Koşuları", "Oynanacak Bölge", "Pas Karşılama", "Oyun Kurulumu Stratejisi",
+        "Aut Atışları", "Kalecinin Topu Oyuna S… (Hız)", "Kalecinin Topu Oyuna S… (Hedef)",
+    ]
+    assert names["Top Rakipteyken"] == [
+        "Baskı Hattı", "Savunma Hattı", "Savunma Hattı Hareketliliği", "Pres Şiddeti", "Savunma Geçişi",
+        "Topa Müdahale Ederken", "Kaleci Top Dağıtımı - Kısa", "Pres Odağı", "Rakibe Orta Fırsatı",
+    ]
+
+
+def test_names_seen_in_the_game_replace_the_file():
+    for (setting, option), name in _SCREEN_OPTIONS.items():
+        assert SETTINGS[setting].options[option].name == name and SETTINGS[setting].options[option].confirmed
+    assert set(_SCREEN_CARDS) <= {c.key for c in CARDS}
+
+
 def test_every_instruction_is_always_given(tactics):
-    names = {name for _, name, _, _ in _FIELDS.values()}
-    allowed = {name: {value for value, _ in values.values()} for _, name, _, values in _FIELDS.values()}
     for tactic in tactics:
-        assert {i.name for i in tactic.instructions} == names and len(tactic.instructions) == len(names)
-        assert all(i.value in allowed[i.name] for i in tactic.instructions)
+        assert [i.key for i in tactic.instructions] == list(SETTINGS)
+        assert all(i.option is SETTINGS[i.key].options[i.value] for i in tactic.instructions)
         assert tactic.mentality.value in dict(_MENTALITIES)
 
 
 def test_every_option_can_be_recommended(tactics):
     """Kadro hangi özellikte olursa olsun hiç çıkmayan seçenek ölü koddur."""
-    seen = {(i.name, i.value) for t in tactics for i in t.instructions}
-    options = {(name, value) for _, name, _, values in _FIELDS.values() for value, _ in values.values()}
+    seen = {(i.key, i.value) for t in tactics for i in t.instructions}
+    options = {(key, option) for key, setting in SETTINGS.items() for option in setting.options}
     assert options - seen == set()
     assert {t.mentality.value for t in tactics} == set(dict(_MENTALITIES))
 
 
 def test_instructions_never_contradict(tactics):
     for tactic in tactics:
-        v = {i.name: i.value for i in tactic.instructions}
+        v = given(tactic)
         where = (tactic.system.name, tactic.formation.name, v)
         cautious = tactic.mentality.value in {"Çok Savunmacı", "Savunmacı", "Temkinli"}
-        assert not (v["Uzaktan Şutlar"] == "Gördüğün Yerden Vur" and v["Pas Sabrı"].startswith("Ceza")), where
-        assert not (v["Pas Sabrı"] == "Erken Orta Yap" and v["Oynanacak Bölge"] == "Merkezden Oyna"), where
-        assert not (v["Oynanacak Bölge"] == "Merkezden Oyna" and v["Hücum Genişliği"] == "Daha Geniş"), where
+        deep, high = {"lower", "much_lower"}, {"higher", "much_higher"}
+        assert not (v["shots_from_distance"] == "encourage" and v["patience"] == "work_ball_into_box"), where
+        assert not (v["patience"] == "hit_early_crosses" and v["progress_through"] == "middle"), where
+        assert not (v["progress_through"] == "middle" and v["attacking_width"] in {"wider", "much_wider"}), where
+        assert not (v["progress_through"] == "both_flanks" and v["attacking_width"] == "much_narrower"), where
+        # Aynı kanatta hem dıştan hem içten bindirme istenmez.
+        sides = {"left": {"left"}, "right": {"right"}, "both_flanks": {"left", "right"}, "balanced": set()}
+        assert not sides[v["overlap"]] & sides[v["underlap"]], where
         # Oyunun kontra atak sistemleri Temkinli zihniyetle hızlı oynar; zaman geçirmek onlara ters.
-        counter = v["Hücum Geçişi"] == "Kontra Atağa Kalk"
-        assert (v["Zaman Geçirme"] == "Daha Sık") == (cautious and not counter), where
-        assert not (v["Zaman Geçirme"] == "Daha Sık" and v["Top Kalecideyken: Oyuna Sokma Hızı"].startswith("Hızlı")), where
-        assert not (v["Hücum Geçişi"] == "Dağılımı Koru" and v["Top Kalecideyken: Oyuna Sokma Hızı"].startswith("Hızlı")), where
-        short = v["Top Kalecideyken: Dağıtım Hedefi"].startswith("Defans")
-        assert short == (v["Top Kalecideyken: Aut Atışları"] == "Kısa Pasla Başla"), where
-        assert v["Rakip Kaleci Top Dağıtımı"].startswith("Evet") == (v["Pres Hattı"] == "Önde Pres"), where
-        assert not (v["Savunma Hattı"] == "Daha Geride" and v["Savunma Hattı Hareketliliği"].startswith("Ofsayt")), where
-        assert not (v["Pres Şiddeti"] == "Daha Az" and v["Topa Müdahale Ederken"].startswith("Daha Sert")), where
-        assert not (cautious and not counter and v["Tempo"] == "Daha Yüksek"), where
-        assert not (cautious and not counter and v["Maç İçi Serbestlik"] == "Daha Yaratıcı Oyna"), where
+        counter = v["attacking_transition"] == "counter_attack"
+        assert (v["time_wasting"] == "more_often") == (cautious and not counter), where
+        quickly = v["gk_distribution_speed"] == "distribute_quickly"
+        assert not (quickly and (v["time_wasting"] == "more_often" or v["attacking_transition"] == "hold_shape")), where
+        assert (v["gk_distribution"] in {"centre_backs", "playmaker"}) == (v["goal_kicks"] == "short"), where
+        assert (v["short_goalkeeper_distribution"] == "yes") == (v["line_of_engagement"] == "high_press"), where
+        assert not (v["defensive_line"] in deep and v["defensive_line_behaviour"] == "step_up_more"), where
+        assert not (v["line_of_engagement"] == "low_block" and v["defensive_line"] in high), where
+        assert not (v["trigger_press"] in {"less_often", "much_less_often"} and v["tackling"] == "get_stuck_in"), where
+        assert not (cautious and not counter and v["tempo"] in high), where
+        assert not (cautious and not counter and v["creative_freedom"] == "more_expressive"), where
 
 
 def test_system_keeps_its_core_instructions(tactics):
-    """Kadro verisi, seçilen sistemi o sistem yapan talimatları bozmaz."""
+    """Kadro verisi, seçilen sistemi o sistem yapan talimatların yönünü bozmaz; en fazla bir kademe ileri götürür."""
     for tactic in tactics:
-        system, given = tactic.system, {i.name: i.value for i in tactic.instructions}
+        system, values = tactic.system, given(tactic)
         assert tactic.formation.key in system.ip
         for key in system.core:
-            _, name, _, values = _FIELDS[key]
-            assert given[name] == values[system.base[key]][0], (system.name, name)
+            assert values[key] in {system.base[key], f"much_{system.base[key]}"}, (system.name, key)
         if system.name == "Catenaccio":
             assert tactic.formation.count("DC") == 3
 
@@ -112,8 +143,8 @@ def test_system_keeps_its_core_instructions(tactics):
 def test_every_system_is_valid_and_reachable(tactics):
     assert len(PLAY_STYLES) == 10
     for system in PLAY_STYLES:
-        assert system.core <= set(system.base) <= set(_FIELDS)
-        assert all(value in _FIELDS[key][3] for key, value in system.base.items())
+        assert system.core <= set(system.base) <= set(SETTINGS)
+        assert all(value in SETTINGS[key].options for key, value in system.base.items())
         assert set(system.ip + system.oop) <= set(BY_KEY)
     assert {t.system.name for t in tactics} == {s.name for s in PLAY_STYLES}
 
@@ -166,5 +197,8 @@ def test_app_shows_mentality_and_all_instructions():
         names = {BY_KEY[key].name for key in keys}
         assert [m.value in names for m in app.metric if m.label == label] == [True, True]
     shown = [m.value for m in app.markdown]
-    for _, name, _, _ in _FIELDS.values():
-        assert sum(text.startswith(f"{name}: **") for text in shown) == 2, name
+    for card in CARDS:
+        assert sum(re.sub(r"\\(.)", r"\1", text) == f":small[:orange[**{card.name}**]]" for text in shown) == 2, card.name
+    for setting in SETTINGS.values():
+        for option in setting.options.values():
+            assert sum(f":small[:gray[{option.english}]]" in re.sub(r"\\(.)", r"\1", text) for text in shown) >= 2, option

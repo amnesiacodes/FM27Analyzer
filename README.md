@@ -136,6 +136,8 @@ ekleyebilirsin.
 - **Talimatlar:** Oyun sisteminin talimatlarından başlar; sistemin özü olanlar sabit kalır, diğerleri
   ilk 11'e göre değişir ve çelişenler uyumlu hale getirilir. Örneğin yavaş stoperlerle savunma hattı öne
   çekilmez. Değişen talimatın altında nedeni yazar.
+  Menü oyundakiyle aynı sekme ve kart sırasını izler, her kartın altındaki düğme bütün seçenekleri açar. Yanında `*`
+  olan adlar henüz oyundan doğrulanmadı.
 
 Ağırlıklar ve eşikler bu projenin varsayımıdır; Sports Interactive resmi katsayı yayımlamaz. Hepsi
 `src/roles_config.py`, `src/analyzer.py` ve `src/tactic_engine.py` içinde değiştirilebilir.
@@ -150,7 +152,8 @@ aynıdır. Oyun sistemlerinin varsayılan ayarları, takım talimatlarının İn
 [FM27 taktik rehberi](https://allthings.how/fm27-how-tactics-work/), [FootballGPT](https://footballgpt.co/fm/fm27/tactics)
 ve [FM26 talimat rehberi](https://www.fmscout.com/a-fm26-team-instructions-guide.html) ile karşılaştırıldı.
 
-Rol adları `src/roles_config.py` içindeki `TURKISH` sözlüğünden değiştirilebilir.
+Rol adları `src/roles_config.py` içindeki `TURKISH` sözlüğünden değiştirilebilir. Talimat seçenekleri
+`data/team_instructions.json` dosyasında; oyun ekranından okunan adlar `src/instructions_config.py` içinde ve onların yerine geçer.
 
 ## Proje yapısı
 
@@ -160,10 +163,12 @@ Guncelle.bat            Windows'ta git ile günceller
 app.py                  Streamlit arayüzü
 data/icon.ico           Başlatıcının simgesi
 data/sample_squad.html  22 kurgu oyunculu örnek kadro
+data/team_instructions.json  Oyundaki takım talimatları ve seçenekleri
 src/launcher.pyw        Kuran, açan ve kapatan küçük pencere
 src/exports.py          Oyunun dışa aktarma klasöründeki en yeni dosya
 src/parser.py           Dosya okuma, başlık ve mevki çözümleme
 src/roles_config.py     Roller, ağırlıklar, dizilişler
+src/instructions_config.py  Takım Talimatları menüsünün kartları ve adları
 src/analyzer.py         Oyuncu puanları ve takım profili
 src/tactic_engine.py    Plan A/B, ilk 11, talimatlar
 src/visualizer.py       İki fazın saha haritası

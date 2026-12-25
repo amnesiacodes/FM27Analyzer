@@ -398,7 +398,7 @@ class PlayStyle:
     needs: dict[str, float]  # sistemin dayandığı takım metrikleri ve önem katsayıları
     ip: tuple[str, ...]  # topa sahipken dizilişleri, ilki oyunun varsayılanı
     oop: tuple[str, ...]  # top rakipteyken dizilişleri, ilki oyunun varsayılanı
-    base: dict[str, str]  # talimat şablonu
+    base: dict[str, str]  # talimat şablonu; anahtarlar data/team_instructions.json içindeki kimlikler
     core: frozenset[str]  # sistemi o sistem yapan talimatlar; kadro verisi bunları değiştirmez
 
 
@@ -412,52 +412,83 @@ def _style(name: str, english: str, summary: str, approach: str, mentality: int,
 # sayfasındaki FM27 değerleridir; orada geçmeyenler ve `needs` bu projenin varsayımıdır. Dizilişlerde ilk üçü oyunun
 # o sistem için "Önerilen" sekmesidir; sonrakiler "Hepsi" sekmesinde olup sistemle uyuşanlardır.
 SUGGESTED = 3
+SHORT_PASSING = ("much_shorter", "shorter")
 PLAY_STYLES: tuple[PlayStyle, ...] = (
     _style("Topa Sahip Ol", "Control Possession", "Maçın kontrolünü eline alan, sabırlı hücum anlayışı.", "Pas", 4,
            {"technique": 3, "mentality": 2, "defending": 1}, "433 4231 343 3241 4321", "433 4222 4141 343n",
-           "passing=short tempo=low build_up=short patience=box won=hold lost=press gk_target=short goal_kicks=short "
-           "engage=mid line=high", "passing tempo build_up"),
+           "passing_directness=shorter tempo=lower build_up_strategy=play_through_press "
+           "patience=work_ball_into_box attacking_transition=hold_shape defensive_transition=counter_press "
+           "gk_distribution=centre_backs goal_kicks=short line_of_engagement=mid_block defensive_line=higher",
+           "passing_directness tempo build_up_strategy"),
     _style("Gegenpress", "Gegenpress", "Yoğun ve agresif presle topu geri kazanıp hızlı ve baskın hücuma çıkan sistem.",
            "Baskı", 3, {"work": 3, "pace": 2, "mentality": 1}, "433 4231 424 4222n 442d", "433 4222 4141 4411 442d",
-           "tempo=high width=narrow build_up=short lost=press won=counter gk_target=short goal_kicks=short engage=high "
-           "line=high press=more offside=trap", "tempo lost won engage press"),
+           "tempo=much_higher attacking_width=narrower build_up_strategy=play_through_press "
+           "defensive_transition=counter_press attacking_transition=counter_attack gk_distribution=centre_backs "
+           "goal_kicks=short line_of_engagement=high_press defensive_line=higher trigger_press=more_often "
+           "defensive_line_behaviour=step_up_more",
+           "tempo defensive_transition attacking_transition line_of_engagement trigger_press"),
     _style("Tiki-Taka", "Tiki-Taka", "Rakibe top göstermeyen, karmaşık pas bağlantılarına dayanan sistem.", "Pas", 4,
            {"technique": 3, "creativity": 2, "mentality": 1}, "433 4231 343 3241 4321", "433 4222 4141 343n",
-           "passing=short build_up=short patience=box cross=low reception=feet gk_target=short goal_kicks=short "
-           "gk_speed=fast lost=press engage=high line=high", "passing build_up patience cross reception"),
+           "passing_directness=much_shorter build_up_strategy=play_through_press patience=work_ball_into_box "
+           "crossing_style=low_crosses pass_reception=pass_to_feet gk_distribution=centre_backs goal_kicks=short "
+           "gk_distribution_speed=distribute_quickly defensive_transition=counter_press "
+           "line_of_engagement=high_press defensive_line=higher",
+           "passing_directness build_up_strategy patience crossing_style pass_reception"),
     _style("Dikey Tiki-Taka", "Vertical Tiki-Taka", "Topa sahip olmayı hedefleyen, dar alanda hücum eden sistem.", "Pas",
            3, {"technique": 3, "creativity": 1, "work": 1, "finishing": 1}, "433 442d 4231 4321 4222n", "433 4222 4141 442d",
-           "passing=short width=narrow build_up=short patience=box focus=middle reception=feet lost=press "
-           "gk_target=short goal_kicks=short engage=mid line=standard", "passing width build_up patience focus reception"),
+           "passing_directness=shorter attacking_width=narrower build_up_strategy=play_through_press "
+           "patience=work_ball_into_box progress_through=middle pass_reception=pass_to_feet "
+           "defensive_transition=counter_press gk_distribution=centre_backs goal_kicks=short "
+           "line_of_engagement=mid_block defensive_line=standard",
+           "passing_directness attacking_width build_up_strategy patience progress_through pass_reception"),
     _style("Kanat Oyunu", "Wing Play", "Oyuncuları geniş alana yayıp ceza sahasına bol orta açan sistem.", "Kanat", 3,
            {"creativity": 3, "aerial": 2, "pace": 2}, "424 433 4231", "4222 4411 5122 4141",
-           "passing=direct tempo=high width=wide patience=early focus=flanks gk_target=mixed goal_kicks=mixed "
-           "engage=mid", "passing width patience focus"),
+           "passing_directness=more_direct tempo=higher attacking_width=much_wider patience=hit_early_crosses "
+           "progress_through=both_flanks gk_distribution=full_backs goal_kicks=mixed "
+           "line_of_engagement=mid_block",
+           "passing_directness attacking_width patience progress_through"),
     _style("Uzun Top", "Route One", "Topu bir an önce hücum bölgesine gönderip rakibin presiyle uğraşmayan sistem.",
            "Direkt", 3, {"aerial": 3, "finishing": 2, "defending": 1},
            "424 433 5122 4222", "4222 4411 5122",
-           "passing=direct build_up=direct patience=early set_piece=yes freedom=less gk_target=long goal_kicks=long "
-           "lost=regroup engage=mid", "passing build_up patience set_piece freedom gk_target goal_kicks"),
+           "passing_directness=much_more_direct build_up_strategy=bypass_press patience=hit_early_crosses "
+           "play_for_set_pieces=play_for_set_pieces creative_freedom=more_disciplined "
+           "gk_distribution=target_forward goal_kicks=long defensive_transition=regroup "
+           "line_of_engagement=mid_block",
+           "passing_directness build_up_strategy patience play_for_set_pieces creative_freedom gk_distribution "
+           "goal_kicks"),
     _style("Akıcı Kontra Atak", "Fluid Counter-Attack", "Rakibin baskısına direnip akıcı ve yaratıcı kontrataklara çıkan "
            "sistem.", "Kontra", 2, {"pace": 3, "creativity": 2, "technique": 1},
            "433 4231 343n 4321", "433 4222 4141 343n 4411",
-           "passing=short tempo=high reception=space won=counter gk_target=short goal_kicks=short gk_speed=fast "
-           "freedom=more engage=mid line=low", "tempo reception won line"),
+           "passing_directness=shorter tempo=higher pass_reception=pass_into_space "
+           "attacking_transition=counter_attack gk_distribution=centre_backs goal_kicks=short "
+           "gk_distribution_speed=distribute_quickly creative_freedom=more_expressive "
+           "line_of_engagement=mid_block defensive_line=lower",
+           "tempo pass_reception attacking_transition defensive_line"),
     _style("Hızlı Kontra Atak", "Direct Counter-Attack", "Rakibin baskısına direnip direkt, dikine ve organize "
            "kontrataklara çıkan sistem.", "Kontra", 2, {"pace": 3, "finishing": 2, "work": 1},
            "4222 433 343 5122", "4222 4411 5122 5212",
-           "passing=direct tempo=high reception=space build_up=direct won=counter gk_target=mixed goal_kicks=mixed "
-           "gk_speed=fast lost=regroup engage=mid", "passing tempo reception build_up won"),
+           "passing_directness=more_direct tempo=higher pass_reception=pass_into_space "
+           "build_up_strategy=bypass_press attacking_transition=counter_attack gk_distribution=full_backs "
+           "goal_kicks=mixed gk_distribution_speed=distribute_quickly defensive_transition=regroup "
+           "line_of_engagement=mid_block",
+           "passing_directness tempo pass_reception build_up_strategy attacking_transition"),
     _style("Catenaccio", "Catenaccio", "Rakibin hücumdaki etkinliğini kısıtlayan, merkezde 3 savunmacıyla oynanan sistem.",
            "Savunma", 1, {"defending": 3, "mentality": 2, "aerial": 1}, "343 5212 343n 5122", "343 343n 433 5212 5122",
-           "passing=direct tempo=low build_up=direct set_piece=yes freedom=less gk_target=mixed goal_kicks=mixed "
-           "gk_speed=slow lost=regroup engage=low line=low press=less offside=drop",
-           "passing tempo build_up set_piece freedom engage line press"),
+           "passing_directness=more_direct tempo=lower build_up_strategy=bypass_press "
+           "play_for_set_pieces=play_for_set_pieces creative_freedom=more_disciplined gk_distribution=full_backs "
+           "goal_kicks=mixed gk_distribution_speed=slow_pace_down defensive_transition=regroup "
+           "line_of_engagement=low_block defensive_line=lower trigger_press=less_often "
+           "defensive_line_behaviour=drop_off_more",
+           "passing_directness tempo build_up_strategy play_for_set_pieces creative_freedom line_of_engagement "
+           "defensive_line trigger_press"),
     _style("Kaleye Otobüs Çek", "Park the Bus", "Rakibin hücumdaki etkinliğini derinde ve organize savunmayla kısıtlayan "
            "sistem.", "Savunma", 1, {"defending": 3, "goalkeeping": 2, "aerial": 1}, "4222 343 433", "4222 4411 5122",
-           "passing=direct reception=space build_up=direct patience=early set_piece=yes gk_target=long goal_kicks=long "
-           "lost=regroup engage=low line=low press=less offside=drop",
-           "passing reception build_up set_piece engage line press"),
+           "passing_directness=more_direct pass_reception=pass_into_space build_up_strategy=bypass_press "
+           "patience=hit_early_crosses play_for_set_pieces=play_for_set_pieces gk_distribution=target_forward "
+           "goal_kicks=long defensive_transition=regroup line_of_engagement=low_block defensive_line=lower "
+           "trigger_press=less_often defensive_line_behaviour=drop_off_more",
+           "passing_directness pass_reception build_up_strategy play_for_set_pieces line_of_engagement "
+           "defensive_line trigger_press"),
 )
 
 
@@ -477,11 +508,11 @@ def role_menus(formation: Formation, phase: str, system: PlayStyle) -> tuple[tup
 
 
 def _ip_menus(formation: Formation, base: dict[str, str]) -> dict[str, tuple[str, ...]]:
-    direct, short = base.get("build_up") == "direct", base.get("passing") == "short"
-    full_back = "Full-Back" if base.get("line") == "low" else "Full-Back, Wing-Back"
+    direct, short = base.get("build_up_strategy") == "bypass_press", base.get("passing_directness") in SHORT_PASSING
+    full_back = "Full-Back" if base.get("defensive_line") == "lower" else "Full-Back, Wing-Back"
     centre_back = "Centre-Back, " + ("No-Nonsense Centre-Back" if direct else "Ball-Playing Centre-Back")
     wide_back = "Centre-Back, Wide Centre-Back"
-    hugging = base.get("width") == "wide"
+    hugging = base.get("attacking_width") == "much_wider"
     wing = "Winger, Wide Forward" + ("" if hugging else ", Inside Forward, Inside Winger, Wide Playmaker")
     side_midfield = "Wide Midfielder, Winger" + ("" if hugging else ", Inside Winger, Wide Playmaker")
     half_back = ", Half-Back" if formation.count("DC") == 2 else ""
@@ -508,8 +539,8 @@ def _ip_menus(formation: Formation, base: dict[str, str]) -> dict[str, tuple[str
 
 
 def _oop_menus(formation: Formation, base: dict[str, str]) -> dict[str, tuple[str, ...]]:
-    press, deep = base.get("lost") == "press", base.get("line") == "low"
-    counter = base.get("won") == "counter" or deep
+    press, deep = base.get("defensive_transition") == "counter_press", base.get("defensive_line") == "lower"
+    counter = base.get("attacking_transition") == "counter_attack" or deep
     stop, cover = "Centre-Back, Stopping Centre-Back", "Centre-Back, Covering Centre-Back"
     outer = "Centre-Back, Wide Centre-Back, " + ("Covering" if deep else "Stopping") + " Wide Centre-Back"
     side = "Pressing" if press else "Holding"

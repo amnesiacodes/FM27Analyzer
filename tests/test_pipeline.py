@@ -11,6 +11,7 @@ from streamlit.testing.v1 import AppTest
 from src import parser
 from src.analyzer import best_pair, role_score, team_profile, zone_depth
 from src.exports import latest_export
+from src.instructions_config import SETTINGS
 from src.parser import ATTRIBUTES, MissingAttributesError, SquadParseError, parse_positions, parse_squad, to_attribute
 from src.roles_config import (
     BY_KEY, IP, IP_FORMATIONS, OOP, OOP_FORMATIONS, PLAY_STYLES, ROLE_GROUP, ROLES, TURKISH, role_menus, roles_for,
@@ -162,7 +163,7 @@ def test_two_distinct_plans(squad):
     for tactic in (a, b):
         assert len({p.player for p in tactic.lineup}) == 11
         assert not {p.player for p in tactic.lineup} & {p.player for p in tactic.bench}
-        assert {i.phase for i in tactic.instructions} == {"Topa Sahipken", "Geçiş Oyununda", "Top Rakipteyken"}
+        assert [i.key for i in tactic.instructions] == list(SETTINGS)
 
 
 @pytest.mark.parametrize("boost,expected", [
@@ -181,10 +182,10 @@ def test_instructions_stay_coherent(squad):
     weak = squad.copy()
     weak[["pace", "acceleration", "work_rate", "stamina"]] = 8
     for tactic in best_tactics(weak):
-        values = {i.name: i.value for i in tactic.instructions}
-        assert values["Savunma Hattı"] != "Daha Önde" and values["Savunma Hattı Hareketliliği"] != "Ofsayt Taktiği / Öne Çık"
-        assert values["Pres Hattı"] != "Önde Pres" and values["Pres Şiddeti"] != "Daha Sık"
-        assert values["Savunma Geçişi"] != "Karşı Pres"
+        values = {i.key: i.value for i in tactic.instructions}
+        assert values["defensive_line"] not in {"higher", "much_higher"} and values["defensive_line_behaviour"] != "step_up_more"
+        assert values["line_of_engagement"] != "high_press" and values["trigger_press"] not in {"more_often", "much_more_often"}
+        assert values["defensive_transition"] != "counter_press"
 
 
 def test_small_and_duplicate_squads(squad):
@@ -236,7 +237,7 @@ def test_app_opens_newest_export(tmp_path, monkeypatch):
     assert latest_export().name == "yeni.html"
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
     app.sidebar.button[0].click().run()
-    assert not app.exception and not app.error and len(app.tabs) == 4
+    assert not app.exception and not app.error and len(app.tabs) == 8
     assert "yeni.html" in app.sidebar.success[0].value
 
 
@@ -245,7 +246,7 @@ def test_app_runs_with_sample():
     assert not app.exception and app.info
     app.sidebar.button[0].click().run()
     assert not app.exception and not app.error
-    assert [t.label for t in app.tabs][-2:] == ["Plan A (Ana Taktik)", "Plan B (Alternatif Taktik)"]
+    assert [t.label for t in app.tabs if t.label.startswith("Plan")] == ["Plan A (Ana Taktik)", "Plan B (Alternatif Taktik)"]
     app.multiselect[0].select("Can Özdemir").run()
     assert not app.exception and app.metric[0].value == "21"
     assert all("Can Özdemir" not in d.value.to_string() for d in app.dataframe)
