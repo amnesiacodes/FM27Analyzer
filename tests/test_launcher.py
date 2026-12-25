@@ -80,3 +80,39 @@ def test_windows_files_are_consistent():
     raw = (ROOT / "Baslat.bat").read_bytes()
     assert raw.isascii() and raw.count(b"\n") == raw.count(b"\r\n")
     assert b"src\\launcher.pyw" in raw and (ROOT / "data" / "icon.ico").exists()
+
+
+# --- Kendi penceresi -----------------------------------------------------------------
+def _fake_window(launcher, monkeypatch, code: str) -> None:
+    """Gerçek pencere yerine kısa bir betik çalıştırır; sinyal ve çıkış kodu aynı yoldan gelir."""
+    spawn = launcher.Launcher._spawn
+    monkeypatch.setattr(launcher.Launcher, "_spawn", lambda self, args, slot="process", **kwargs:
+                        spawn(self, [sys.executable, "-c", code] if "--window" in args else args, slot, **kwargs))
+
+
+def test_window_signals_when_page_is_visible(launcher, monkeypatch):
+    _fake_window(launcher, monkeypatch, "print('acik', flush=True); input()")
+    runner = launcher.Launcher()
+    runner.open_window(1)
+    assert runner.window.poll() is None
+    runner.stop()
+    assert runner.window.wait(10) is not None
+
+
+@pytest.mark.parametrize("code, error", [("3", "MissingWebView2"), ("1", "WindowError"), ("0", "Cancelled")])
+def test_window_that_does_not_open_is_explained(launcher, monkeypatch, code, error):
+    _fake_window(launcher, monkeypatch, f"raise SystemExit({code})")
+    with pytest.raises(getattr(launcher, error)) as raised:
+        launcher.Launcher().open_window(1)
+    assert type(raised.value).__name__ == error
+
+
+def test_shortcut_is_offered_again_after_folder_moves(launcher, tmp_path, monkeypatch):
+    link = tmp_path / "FM27 Analiz.lnk"
+    link.touch()
+    monkeypatch.setattr(launcher, "SHORTCUT_MARK", tmp_path / "kisayol.txt")
+    assert not launcher.has_shortcut()
+    launcher.SHORTCUT_MARK.write_text(f"{launcher.ROOT}\n{link}", "utf-8")
+    assert launcher.has_shortcut()
+    launcher.SHORTCUT_MARK.write_text(f"{tmp_path / 'eski'}\n{link}", "utf-8")
+    assert not launcher.has_shortcut()

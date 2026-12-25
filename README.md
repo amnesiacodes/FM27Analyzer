@@ -21,13 +21,13 @@ Kod bilmene ya da komut yazmana gerek yok. İlk kurulum birkaç dakika sürer ve
 
 - Ayıkladığın klasörde **Baslat** dosyasına çift tıkla.
 - Küçük bir pencere açılır. İlk seferde gerekli parçaları indirir, bitene kadar kapatma.
-- Uygulama tarayıcında kendiliğinden açılır. Denemek için soldaki **Örnek Kadroyla Test Et** butonuna bas.
+- Uygulama kendi penceresinde kendiliğinden açılır. Denemek için soldaki **Örnek Kadroyla Test Et** butonuna bas.
 
-**İstersen kısayol ekle.** Penceredeki **Masaüstüne kısayol ekle** butonuna bas. Sonraki açılışlarda masaüstündeki
-**FM27 Analiz** simgesine çift tıklaman yeter. Klasörü taşırsan **Baslat** ile açıp kısayolu yeniden ekle.
+**İstersen kısayol ekle.** Uygulama penceresinin en üstündeki **Masaüstüne kısayol ekle** yazısına bas. Sonraki
+açılışlarda masaüstündeki **FM27 Analiz** simgesine çift tıklaman yeter. Kısayol eklenince bu yazı bir sonraki
+açılışta kaybolur. Klasörü taşırsan **Baslat** ile açıp kısayolu yeniden ekle.
 
-Uygulamayı kapatmak için küçük pencereyi kapat. Yalnızca tarayıcı sekmesini kapatırsan uygulama açık kalır;
-**Tarayıcıda aç** butonuyla geri dönebilirsin.
+Uygulamayı kapatmak için penceresini kapat; arka planda bir şey kalmaz.
 
 ### Güncelleme
 
@@ -64,7 +64,8 @@ ZIP bir kopyadır, GitHub'a bağlı değildir. Bu yüzden **Guncelle** ve `git p
 | "Uygulama dosyalari bulunamadi" | ZIP'in içinden açmışsın. Önce **Tümünü Ayıkla** de. |
 | "Permission denied" ya da "Erişim engellendi" | Klasörü **Belgeler** içine taşı. `Program Files` ve `Windows` klasörlerine yazma izni yoktur. |
 | "There is no tracking information" | Klasör ZIP ile indirilmiş. ZIP'i yeniden indirerek güncelle. |
-| Tarayıcı açılmadı | Küçük penceredeki **Tarayıcıda aç** butonuna bas. |
+| "WebView2 bileşeni gerekiyor" | Pencere bu ücretsiz Microsoft bileşenini kullanır; Windows 11'de hazır gelir. **İndir**'e bas, inen dosyayı aç, sonra **Tekrar dene** de. |
+| "Uygulama penceresi açılamadı" | **Tekrar dene**'ye bas. Olmazsa **Tarayıcıda aç** ile aynı uygulamayı tarayıcında kullanabilirsin. |
 | Küçük pencerede kırmızı yazı | Yazanı yap, sonra **Tekrar dene**'ye bas. Olmazsa **Ayrıntılar**'ın ekran görüntüsünü al. |
 
 <details>
@@ -160,7 +161,7 @@ Guncelle.bat            Windows'ta git ile günceller
 app.py                  Streamlit arayüzü
 data/icon.ico           Başlatıcının simgesi
 data/sample_squad.html  22 kurgu oyunculu örnek kadro
-src/launcher.pyw        Kuran, açan ve kapatan küçük pencere
+src/launcher.pyw        Kuran, uygulama penceresini açan ve kapatan başlatıcı
 src/exports.py          Oyunun dışa aktarma klasöründeki en yeni dosya
 src/parser.py           Dosya okuma, başlık ve mevki çözümleme
 src/roles_config.py     Roller, ağırlıklar, dizilişler
