@@ -28,7 +28,7 @@ Sonraki açılışlarda yalnızca **Baslat** dosyasına çift tıklaman yeter. K
 ### Güncelleme
 
 - **ZIP ile indirdiysen:** ZIP'i yeniden indir, ayıkla ve yeni klasördeki **Baslat** dosyasını aç. Eski klasörü
-  silebilirsin.
+  silebilirsin. Bu klasörde `git pull` ve **Guncelle** çalışmaz, çünkü ZIP depoya bağlı değildir.
 - **`git clone` ile indirdiysen:** Klasördeki **Guncelle** dosyasına çift tıkla, sonra **Baslat** dosyasını aç.
   `git pull` komutunu senin yerine çalıştırır.
 
@@ -40,6 +40,7 @@ Sonraki açılışlarda yalnızca **Baslat** dosyasına çift tıklaman yeter. K
 | "Python bulunamadi" | 1. adımı yap, sonra **Baslat** dosyasını yeniden aç. |
 | "Uygulama dosyalari bulunamadi" | ZIP'in içinden açmışsın. Önce **Tümünü Ayıkla** de. |
 | "Permission denied" ya da "Erişim engellendi" | Klasörü **Belgeler** içine taşı. `Program Files` ve `Windows` klasörlerine yazma izni yoktur. |
+| "There is no tracking information" | Klasör ZIP ile indirilmiş. ZIP'i yeniden indirerek güncelle. |
 | Tarayıcı açılmadı | Siyah pencere açıkken tarayıcının adres çubuğuna `localhost:8501` yaz. |
 
 <details>
