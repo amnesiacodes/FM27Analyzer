@@ -1,0 +1,81 @@
+/* Streamlit temasının (.streamlit/config.toml) yetmediği yerler. Tek parlak yüzey "Neden bu taktik?" kartıdır. */
+:root {
+  --color-proof-lime: #e4f222;
+  --color-proof-blue: #d1e6ff;
+  --color-proof-lilac: #ece3ff;
+  --color-heading: #f7f8f8;
+  --color-button: #e5e5e6;
+  --color-body: #d0d6e0;
+  --color-muted: #8a8f98;
+  --color-panel-edge: rgba(255, 255, 255, .12);
+  --color-edge: rgba(255, 255, 255, .08);
+  --color-soft-wash: rgba(255, 255, 255, .05);
+  --color-frame: #101112;
+  --color-panel: #0f1011;
+  --color-deep-frame: #090a0b;
+  --color-canvas: #08090a;
+}
+
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stMainBlockContainer"] { max-width: 1360px; padding-top: 3.25rem; }
+h1, h2, h3 { color: var(--color-heading) !important; letter-spacing: -.022em; text-wrap: balance; }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color: var(--color-muted); opacity: 1; }
+strong { font-weight: 600; color: var(--color-heading); }
+
+/* Göstergeler */
+[data-testid="stMetricLabel"] p { color: var(--color-muted); font-size: .867rem; }
+[data-testid="stMetricValue"] { color: var(--color-heading); letter-spacing: -.02em; }
+
+/* Düğmeler */
+[data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primary"] p { color: var(--color-canvas) !important; font-weight: 550; }
+[data-testid="stBaseButton-primary"]:hover { background: #fff; border-color: #fff; }
+[data-testid="stBaseButton-secondary"], [data-testid="stPopoverButton"] {
+  background: var(--color-soft-wash); border-color: var(--color-edge); color: var(--color-body);
+}
+[data-testid="stBaseButton-secondary"]:hover, [data-testid="stPopoverButton"]:hover {
+  background: rgba(255, 255, 255, .09); border-color: var(--color-panel-edge); color: var(--color-heading);
+}
+
+/* Yüzen paneller */
+.st-key-summary, .st-key-strengths, .st-key-weaknesses, [class*="st-key-setup-"], [class*="st-key-card-"] {
+  background: var(--color-panel); border: 1px solid var(--color-edge) !important; border-radius: 12px;
+}
+.st-key-summary, [class*="st-key-setup-"] { padding: 1.25rem 1.5rem; }
+/* Dar pencerede yazılar "…" ile kesilmesin, alt satıra insin */
+:is(.st-key-summary, [class*="st-key-setup-"]) :is([data-testid="stMetricValue"], [data-testid="stMetricLabel"]) :is(div, p) {
+  white-space: normal; overflow: visible; line-height: 1.2; overflow-wrap: break-word;
+}
+@media (max-width: 1150px) {
+  :is(.st-key-summary, [class*="st-key-setup-"]) [data-testid="stMetricValue"] { font-size: 1.25rem; }
+  :is(.st-key-summary, [class*="st-key-setup-"]) [data-testid="stColumn"] + [data-testid="stColumn"] { padding-left: .9rem; }
+}
+[class*="st-key-setup-"] [data-testid="stMarkdownContainer"] p { text-wrap: pretty; }
+[class*="st-key-setup-"] [data-testid="stColumn"] + [data-testid="stColumn"],
+.st-key-summary [data-testid="stColumn"] + [data-testid="stColumn"] { border-left: 1px solid var(--color-edge); padding-left: 1.5rem; }
+
+/* Kanıt kartları: siyah alanı kesen iki açık yüzey */
+[class*="st-key-why-"], [class*="st-key-weak-"] { border-radius: 14px; padding: 1.4rem 1.5rem; height: 100%; }
+[class*="st-key-why-"] { background: var(--color-proof-lime); }
+[class*="st-key-weak-"] { background: linear-gradient(100deg, var(--color-proof-blue), var(--color-proof-lilac)); }
+[class*="st-key-why-"] :is(p, li, strong), [class*="st-key-weak-"] :is(p, li, strong) { color: var(--color-canvas); }
+[class*="st-key-why-"] [data-testid="stMarkdownContainer"]:last-child p:last-child { text-wrap: pretty; }
+[class*="st-key-why-"] [data-testid="stElementContainer"]:last-child p { font-size: 1.27rem; line-height: 1.35; letter-spacing: -.015em; font-weight: 500; }
+
+/* Saha haritalarının cihaz çerçevesi */
+[class*="st-key-frame-"] {
+  background: var(--color-frame); border: 1px solid var(--color-panel-edge); border-radius: 16px;
+  outline: 7px solid var(--color-deep-frame); padding: 1rem 1rem 1.25rem; box-shadow: 0 0 0 8px var(--color-edge), 0 30px 60px rgba(0, 0, 0, .5);
+  margin: .75rem 0 1.25rem;
+}
+
+[class*="st-key-frame-"] [data-testid="stCaptionContainer"] { text-align: center; }
+
+/* Takım talimatı kartları */
+[class*="st-key-card-"] { padding: .9rem 1rem; }
+[class*="st-key-card-"] > :last-child { margin-top: auto; }  /* "Hepsi" düğmeleri aynı hizada dursun */
+[data-testid="stPopoverBody"] { background: #141516; border: 1px solid var(--color-panel-edge); }
+
+@media (max-width: 640px) {
+  [class*="st-key-setup-"] [data-testid="stColumn"] + [data-testid="stColumn"],
+  .st-key-summary [data-testid="stColumn"] + [data-testid="stColumn"] { border-left: 0; padding-left: 0; }
+}

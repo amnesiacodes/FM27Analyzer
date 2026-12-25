@@ -12,9 +12,9 @@ from matplotlib.patches import Arc, Circle, Rectangle
 from .roles_config import IP, OOP, ROLES, Slot
 from .tactic_engine import Assignment, Tactic
 
-BACKGROUND, TURF, TURF_ALT = "#0E1512", "#143527", "#163B2B"
-LINE, TRACK, ACCENT = "#5C8A75", "#2B5443", "#4FD18B"
-INK, INK_SOFT, LABEL_BG = "#F3F8F5", "#B9CDC3", "#0B1A13"
+BACKGROUND, FRAME, TURF, TURF_ALT = "#08090a", "#101112", "#0b0c0d", "#0f1011"
+LINE, TRACK, ACCENT, WEAK = "#34363b", "#2b2d31", "#f7f8f8", "#8fbfff"
+INK, INK_SOFT, LABEL_BG = "#f7f8f8", "#a3a8b1", "#0b0c0d"
 W, H = 68.0, 80.0  # saha ekrana sığsın diye boyu gerçeğinden (105) kısa
 RADIUS = 2.75
 PITCH_SIZE = (5.7, 6.7)  # tek sahanın inç ölçüsü
@@ -88,13 +88,13 @@ def _place(slot: Slot) -> tuple[float, float]:
     return x / 100 * W, y / 100 * H
 
 
-def _player(ax, a: Assignment, phase: str) -> None:
+def _player(ax, a: Assignment, phase: str, weak: bool) -> None:
     slot = a.slot(phase)
     x, y = _place(slot)
     ax.add_patch(Circle((x, y), RADIUS, fc=LABEL_BG, ec=TRACK, lw=2.2, zorder=3))
     # Halkanın dolan kısmı uyum yüzdesidir.
     ax.add_patch(
-        Arc((x, y), 2 * RADIUS, 2 * RADIUS, theta1=90 - 3.6 * a.score, theta2=90, ec=ACCENT, lw=2.2, zorder=4)
+        Arc((x, y), 2 * RADIUS, 2 * RADIUS, theta1=90 - 3.6 * a.score, theta2=90, ec=WEAK if weak else ACCENT, lw=2.2, zorder=4)
     )
     ax.text(x, y - 0.1, f"%{a.score:.0f}", color=INK, fontsize=9.5, fontweight="bold", ha="center", va="center", zorder=5)
     lines = [
@@ -103,7 +103,7 @@ def _player(ax, a: Assignment, phase: str) -> None:
           for line in two_lines(short_role(ROLES[a.role(phase)].label(phase)), MAX_STOPPER_ROLE if slot.position == "DC" else MAX_ROLE).split("\n")),
     ]
     label = AnnotationBbox(
-        VPacker(children=lines, align="center", pad=0, sep=2), (x, y - RADIUS - 0.7), box_alignment=(0.5, 1),
+        VPacker(children=lines, align="center", pad=0, sep=1.6), (x, y - RADIUS - 0.7), box_alignment=(0.5, 1),
         pad=0.2, bboxprops={"boxstyle": "round,pad=0.15", "fc": LABEL_BG, "ec": "none", "alpha": 0.88}, zorder=5,
     )
     label.set_gid("label")
@@ -115,8 +115,9 @@ def _phase(fig: Figure, area: tuple[float, float, float, float], tactic: Tactic,
     ax.set(xlim=(-1, W + 1), ylim=(-4, H + 5), aspect="equal")
     ax.axis("off")
     _pitch(ax)
+    weak = {spot.player for spot in tactic.weak_spots}
     for assignment in tactic.lineup:
-        _player(ax, assignment, phase)
+        _player(ax, assignment, phase, assignment.player in weak)
     formation = tactic.formation if phase == IP else tactic.oop_formation
     ax.text(W / 2, H + 3.6, f"{dict(PHASES)[phase]}: {formation.name}", color=INK, fontsize=12.5, fontweight="bold",
             ha="center", va="center")
@@ -124,7 +125,7 @@ def _phase(fig: Figure, area: tuple[float, float, float, float], tactic: Tactic,
 
 def draw_phase(tactic: Tactic, phase: str) -> Figure:
     with matplotlib.rc_context({"font.family": FONTS}):
-        fig = Figure(figsize=PITCH_SIZE, facecolor=BACKGROUND)
+        fig = Figure(figsize=PITCH_SIZE, facecolor=FRAME)
         _phase(fig, (0, 0, 1, 1), tactic, phase)
     return fig
 
@@ -133,7 +134,7 @@ def phase_svg(tactic: Tactic, phase: str) -> bytes:
     """Ekrandaki harita. Vektör olduğu için her ekran ölçeğinde ve pencere boyutunda net kalır."""
     buffer = io.BytesIO()
     with matplotlib.rc_context({"font.family": FONTS, "svg.fonttype": "path"}):
-        draw_phase(tactic, phase).savefig(buffer, format="svg", facecolor=BACKGROUND)
+        draw_phase(tactic, phase).savefig(buffer, format="svg", facecolor=FRAME)
     return buffer.getvalue()
 
 

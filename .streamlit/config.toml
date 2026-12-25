@@ -1,9 +1,38 @@
 [theme]
 base = "dark"
-primaryColor = "#3FBF7F"
-backgroundColor = "#0E1512"
-secondaryBackgroundColor = "#17211C"
-textColor = "#E8EFEA"
+primaryColor = "#e5e5e6"
+backgroundColor = "#08090a"
+secondaryBackgroundColor = "#141516"
+textColor = "#d0d6e0"
+linkColor = "#f7f8f8"
+borderColor = "#23252a"
+grayTextColor = "#8a8f98"
+# Uyarı kutuları renkle bağırmasın; yalnızca hata kutusu kırmızı kalır.
+blueBackgroundColor = "#141516"
+blueTextColor = "#d0d6e0"
+greenBackgroundColor = "#141516"
+greenTextColor = "#d0d6e0"
+yellowBackgroundColor = "#141516"
+yellowTextColor = "#d0d6e0"
+font = "Inter, sans-serif"
+baseFontSize = 15
+headingFontSizes = ["2.5rem", "1.6rem", "1.6rem"]
+headingFontWeights = [550, 550, 550]
+metricValueFontSize = "1.6rem"
+metricValueFontWeight = 550
+baseRadius = "10px"
+buttonRadius = "full"
+dataframeBorderColor = "#1c1d1e"
+dataframeHeaderBackgroundColor = "#0f1011"
+dataframeHeaderTextColor = "#8a8f98"
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/InterVariable.woff2"
+weight = "100 900"
+
+[theme.sidebar]
+backgroundColor = "#090a0b"
 
 [client]
 toolbarMode = "viewer"
@@ -14,3 +43,4 @@ gatherUsageStats = false
 [server]
 showEmailPrompt = false
 address = "localhost"
+enableStaticServing = true

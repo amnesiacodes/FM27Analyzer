@@ -188,6 +188,8 @@ src/instructions_config.py  Takım Talimatları menüsünün kartları ve adlar�
 src/analyzer.py         Oyuncu puanları ve takım profili
 src/tactic_engine.py    Plan A/B, ilk 11, talimatlar
 src/visualizer.py       İki fazın saha haritası
+src/style.css           Arayüzün renkleri ve kutuları (temanın geri kalanı .streamlit/config.toml)
+static/                 Arayüzün yazı tipi Inter ve lisansı (SIL OFL 1.1)
 LICENSE.md              Lisans
 tests/                  Testler (pip install pytest && pytest)
 ```

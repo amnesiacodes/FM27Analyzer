@@ -15,9 +15,10 @@ from src.instructions_config import CARDS, IN_POSSESSION, OUT_OF_POSSESSION, Car
 from src.parser import MissingAttributesError, ParsedSquad, SquadParseError, parse_squad
 from src.roles_config import IP, OOP, POSITION_LABELS, ROLES
 from src.tactic_engine import Instruction, Tactic, choose_tactics
-from src.visualizer import ASPECT, draw_tactic, phase_svg
+from src.visualizer import ASPECT, BACKGROUND, draw_tactic, phase_svg
 
 SAMPLE = Path(__file__).parent / "data" / "sample_squad.html"
+STYLE = Path(__file__).parent / "src" / "style.css"
 EXPORT_STEPS = """
 1. FM27'de **Kadro** ekranını aç.
 2. Görünüm menüsünden **Create Copy Of Current View** (geçerli görünümün kopyasını oluştur) seçeneğini seç.
@@ -60,7 +61,7 @@ def analyse(raw: bytes, excluded: tuple[str, ...]):
 def tactic_maps(_tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...]) -> tuple[bytes, bytes, bytes]:
     """(topa sahipken SVG, top rakipteyken SVG, indirilecek PNG)"""
     png = io.BytesIO()
-    draw_tactic(_tactic, title).savefig(png, format="png", dpi=200, facecolor="#0E1512")
+    draw_tactic(_tactic, title).savefig(png, format="png", dpi=200, facecolor=BACKGROUND)
     return phase_svg(_tactic, IP), phase_svg(_tactic, OOP), png.getvalue()
 
 
@@ -102,7 +103,7 @@ def sidebar() -> bytes | None:
 
 def show_summary(squad: pd.DataFrame, rated: pd.DataFrame, profile) -> None:
     st.subheader("Kadro Özeti")
-    cols = st.columns(4)
+    cols = st.container(key="summary").columns(4)
     cols[0].metric("Toplam oyuncu", len(squad))
     known_ages = squad.loc[squad["age"] > 0, "age"]
     cols[1].metric("Yaş ortalaması", f"{known_ages.mean():.1f}" if len(known_ages) else "-")
@@ -110,11 +111,11 @@ def show_summary(squad: pd.DataFrame, rated: pd.DataFrame, profile) -> None:
     cols[3].metric("En iyi oyuncu", plain(rated.at[0, "name"]))
 
     left, right = st.columns(2)
-    for column, title, items in (
-        (left, "En Güçlü 3 Özellik", profile.strengths),
-        (right, "Zayıf Kalan Özellikler", profile.weaknesses),
+    for column, key, title, items in (
+        (left, "strengths", "En Güçlü 3 Özellik", profile.strengths),
+        (right, "weaknesses", "Zayıf Kalan Özellikler", profile.weaknesses),
     ):
-        with column.container(border=True):
+        with column.container(border=True, key=key):
             st.markdown(f"**{title}**")
             for label, value, delta in items:
                 st.markdown(f"{label}: **{value:.0f}/100** ({delta:+.1f})")
@@ -154,6 +155,7 @@ def lineup_table(tactic: Tactic) -> pd.DataFrame:
 
 
 def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...]) -> None:
+    slug = title.replace(" ", "-").lower()  # style.css'teki kutuların adı
     st.subheader(tactic.system.name)
     st.caption("Oyundaki Yeni Taktik Oluştur ekranında sırayla bunları seç:")
     steps = (
@@ -165,13 +167,16 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
          tactic.oop_reason),
         ("Zihniyet", tactic.mentality.value, tactic.mentality.english, tactic.mentality.short, tactic.mentality.reason),
     )
-    with st.container(border=True):
-        for label, value, _, short, _ in steps:
-            badge, why = st.columns([2, 3], vertical_alignment="center")
-            badge.metric(label, value)
-            why.markdown(plain(short))
+    for column, (label, value, _, short, _) in zip(st.container(key=f"setup-{slug}").columns(len(steps)), steps):
+        column.metric(label, value)
+        column.caption(plain(short))
     weak = "".join(f"\n- **{plain(f'{w.position} (%{w.score:.0f}):')}** {plain(f'{w.player}. {w.reason}')}" for w in tactic.weak_spots)
-    st.info(f"**Neden bu taktik?** {plain(tactic.rationale)}\n\n**Zayıf bölgeler:** {weak or 'Belirgin zayıf bölge yok.'}")
+    why, zones = st.columns([2, 3])
+    with why.container(key=f"why-{slug}", height="stretch"):
+        st.markdown("**Neden bu taktik?**")
+        st.markdown(plain(tactic.rationale))
+    with zones.container(key=f"weak-{slug}", height="stretch"):
+        st.markdown(f"**Zayıf bölgeler**\n{weak or chr(10) + 'Belirgin zayıf bölge yok.'}")
     with st.expander("Detaylar"):
         cols = st.columns(5)
         cols[0].metric("Toplam uyum", f"%{tactic.score:.0f}")
@@ -185,7 +190,9 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
             st.markdown(f"**{label}: {plain(value)}** ({plain(english)})  \n{plain(reason)}")
 
     in_possession, out_of_possession, png = tactic_maps(tactic, title, raw, excluded)
-    show_maps({IN_POSSESSION: in_possession, OUT_OF_POSSESSION: out_of_possession})
+    with st.container(key=f"frame-{slug}"):
+        show_maps({IN_POSSESSION: in_possession, OUT_OF_POSSESSION: out_of_possession})
+        st.caption("Halkanın dolu kısmı oyuncunun role uyumudur. Mavi halkalar zayıf bölgeleri gösterir.")
     st.download_button("Haritayı PNG indir", png, f"{title}_{tactic.system.name}.png".replace(" ", "_"), "image/png",
                        key=f"png-{title}")
 
@@ -206,13 +213,13 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
             hide_index=True, width="stretch", column_config={"Uyum": SCORE},
         )
 
-    show_instructions(tactic)
+    show_instructions(tactic, slug)
 
 
 CARDS_PER_ROW = 5  # oyundaki menüyle aynı
 
 
-def show_instructions(tactic: Tactic) -> None:
+def show_instructions(tactic: Tactic, slug: str) -> None:
     """Oyundaki Takım Talimatları menüsü: aynı sekmeler, aynı sırada kartlar, karta basınca bütün seçenekler."""
     st.markdown("**Takım Talimatları**")
     st.caption("Kartlar oyundaki menüyle aynı sırada. Bütün seçenekleri görmek için kartın altındaki düğmeye bas.")
@@ -222,12 +229,12 @@ def show_instructions(tactic: Tactic) -> None:
         with tab:
             for start in range(0, len(cards), CARDS_PER_ROW):
                 for column, card in zip(st.columns(CARDS_PER_ROW), cards[start:start + CARDS_PER_ROW]):
-                    with column.container(border=True, height="stretch"):
+                    with column.container(border=True, height="stretch", key=f"card-{slug}-{card.settings[0].key}"):
                         show_card(card, [chosen[setting.key] for setting in card.settings])
 
 
 def show_card(card: Card, items: list[Instruction]) -> None:
-    st.markdown(f":small[:orange[**{plain(card.name)}**]]")
+    st.markdown(f":small[:gray[{plain(card.name)}]]")
     for item in items:
         label = f"{plain(item.setting.name)}: " if len(items) > 1 else ""
         st.markdown(f"{label}**{plain(item.option.name)}**")
@@ -240,7 +247,7 @@ def show_card(card: Card, items: list[Instruction]) -> None:
             if len(items) > 1:
                 st.markdown(f"**{plain(item.setting.name)}** ({plain(item.setting.english)})")
             st.markdown("\n".join(
-                f"- {'✅ **' + plain(o.name) + '**' if o is item.option else plain(o.name)} :small[:gray[{plain(o.english)}]]"
+                f"- {'✓ **' + plain(o.name) + '**' if o is item.option else plain(o.name)} :small[:gray[{plain(o.english)}]]"
                 for o in item.setting.options.values()
             ))
 
@@ -258,6 +265,7 @@ def show_without_attributes(message: str, parsed: ParsedSquad) -> None:
 
 
 def main() -> None:
+    st.html(STYLE)
     st.title("FM27 Kadro ve Taktik Analizi")
     raw = sidebar()
     if raw is None:

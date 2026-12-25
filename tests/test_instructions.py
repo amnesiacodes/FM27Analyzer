@@ -199,11 +199,12 @@ def test_app_shows_mentality_and_all_instructions():
     for label, keys in (("2. Diziliş - Topa Sahipken", IP_FORMATIONS), ("3. Diziliş - Top Rakipteyken", OOP_FORMATIONS)):
         names = {BY_KEY[key].name for key in keys}
         assert [m.value in names for m in app.metric if m.label == label] == [True, True]
-    boxes = app.main.info  # sol paneldeki transfer notu sayılmaz
-    assert len(boxes) == 2 and all("Zayıf bölgeler" in box.value and "eşleşme" not in box.value for box in boxes)
     shown = [m.value for m in app.markdown]
+    assert shown.count("**Neden bu taktik?**") == 2
+    boxes = [text for text in shown if text.startswith("**Zayıf bölgeler**")]
+    assert len(boxes) == 2 and all("eşleşme" not in box for box in boxes)
     for card in CARDS:
-        assert sum(re.sub(r"\\(.)", r"\1", text) == f":small[:orange[**{card.name}**]]" for text in shown) == 2, card.name
+        assert sum(re.sub(r"\\(.)", r"\1", text) == f":small[:gray[{card.name}]]" for text in shown) == 2, card.name
     for setting in SETTINGS.values():
         for option in setting.options.values():
             assert sum(f":small[:gray[{option.english}]]" in re.sub(r"\\(.)", r"\1", text) for text in shown) >= 2, option

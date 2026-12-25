@@ -6,6 +6,7 @@ o pencere bu dosyanın `--window` ile açılan ikinci kopyasıdır. Pencere kapa
 from __future__ import annotations
 
 import http.client
+import math
 import os
 import queue
 import re
@@ -17,7 +18,7 @@ import time
 import tkinter as tk
 import webbrowser
 from pathlib import Path
-from tkinter import ttk
+from tkinter.font import Font
 
 ROOT = Path(__file__).resolve().parents[1]
 VENV = ROOT / ".venv"
@@ -36,7 +37,9 @@ SHORTCUT_NAME = "FM27 Analiz"
 APP_ID = "amnesiacodes.FM27Analyzer"
 WEBVIEW2_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"  # Microsoft'un kendi kurulum dosyası
 NO_WEBVIEW2 = 3  # pencerenin çıkış kodu
-BACKGROUND, PANEL, INK, INK_SOFT, ACCENT, ERROR = "#0E1512", "#1F2D26", "#F3F8F5", "#B9CDC3", "#4FD18B", "#FF9B8A"
+# Arayüzle aynı renkler (.streamlit/config.toml, src/style.css)
+BACKGROUND, PANEL, EDGE, INK, INK_BODY, INK_SOFT = "#08090a", "#141516", "#262727", "#f7f8f8", "#d0d6e0", "#8a8f98"
+ACCENT, ACCENT_HOVER, PANEL_HOVER = "#e5e5e6", "#ffffff", "#1f2022"
 
 # Başlatıcı kapanınca ya da çökünce stdin kapanır ve uygulama da kapanır; arkada gizli süreç kalmaz.
 SERVER = """
@@ -282,6 +285,19 @@ def create_shortcut() -> bool:
                 release(target)
 
 
+def dark_title(handle: int) -> None:
+    """Pencerenin başlık çubuğunu koyu yapar. Rengi seçmek Windows 11'de çalışır, 10'da yalnızca koyu olur."""
+    import ctypes
+
+    red, green, blue = bytes.fromhex(BACKGROUND[1:])
+    for attribute, value in ((20, 1), (35, blue << 16 | green << 8 | red)):  # koyu mod, başlık rengi
+        try:
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                ctypes.c_void_p(handle), attribute, ctypes.byref(ctypes.c_int(value)), 4)
+        except OSError:
+            pass
+
+
 def run_window(port: int) -> None:
     """Uygulamayı kendi penceresinde gösterir. Sayfa görününce başlatıcıya "acik" yazar."""
     import ctypes
@@ -304,12 +320,17 @@ def run_window(port: int) -> None:
         if renderer != "edgechromium":  # WebView2 yoksa Internet Explorer'a düşer, uygulama onda çalışmaz
             os._exit(NO_WEBVIEW2)
 
-    def paint_menu() -> None:
+    def paint_frame() -> None:
         from System.Drawing import ColorTranslator
 
+        dark_title(window.native.Handle.ToInt64())
         for strip in window.native.Controls:
             if type(strip).__name__ == "MenuStrip":
-                strip.BackColor, strip.ForeColor = map(ColorTranslator.FromHtml, (PANEL, INK))
+                rest, over = map(ColorTranslator.FromHtml, (INK_BODY, BACKGROUND))
+                strip.BackColor, strip.ForeColor = over, rest
+                for item in strip.Items:  # Windows üstüne gelinen öğenin zeminini açık renge boyar, yazı koyulaşmalı
+                    item.MouseEnter += lambda sender, _: setattr(sender, "ForeColor", over)
+                    item.MouseLeave += lambda sender, _: setattr(sender, "ForeColor", rest)
 
     def add_shortcut() -> None:
         text = f'Masaüstüne "{SHORTCUT_NAME}" kısayolu eklendi.' if create_shortcut() else "Kısayol eklenemedi."
@@ -328,7 +349,7 @@ def run_window(port: int) -> None:
         os.write(signal, b"acik\n")
 
     window.events.initialized += check_engine
-    window.events.before_show += paint_menu
+    window.events.before_show += paint_frame
     webview.start(announce, gui="edgechromium", private_mode=False, storage_path=str(WINDOW_DATA), icon=str(ICON),
                   localization={"windows.fileFilter.allFiles": "Tüm dosyalar"},
                   menu=[] if has_shortcut() else [MenuAction("Masaüstüne kısayol ekle", add_shortcut)])
@@ -354,6 +375,25 @@ def focus_window(wait: float = 3) -> bool:
     return True
 
 
+def pill(width: int, height: int, fill: str, edge: str) -> tk.PhotoImage:
+    """Hap biçimli düğme zemini. Tk'nin kendi yuvarlakları tırtıklı olduğu için kenarlar burada yumuşatılır."""
+    outside, border, inside = (tuple(bytes.fromhex(color[1:])) for color in (BACKGROUND, edge, fill))
+    radius = height / 2
+    rows = []
+    for y in range(height):
+        row = []
+        for x in range(width):
+            beyond = max(radius - x - 0.5, x + 0.5 - (width - radius), 0)
+            depth = radius - math.hypot(beyond, y + 0.5 - radius)  # kenardan içeri uzaklık
+            shape, core = (min(max(depth + shift, 0), 1) for shift in (0.5, -0.5))
+            mixed = (o + (b + (i - b) * core - o) * shape for o, b, i in zip(outside, border, inside))
+            row.append("#%02x%02x%02x" % tuple(map(round, mixed)))
+        rows.append("{" + " ".join(row) + "}")
+    image = tk.PhotoImage(width=width, height=height)
+    image.put(" ".join(rows))
+    return image
+
+
 class Window:
     """Kurulumu ve hataları gösteren küçük başlatıcı penceresi; uygulama penceresi açılınca gizlenir."""
 
@@ -364,42 +404,68 @@ class Window:
         self.port: int | None = None
         self.window_open = False
         root.title(SHORTCUT_NAME)
-        root.configure(bg=BACKGROUND, padx=24, pady=20)
+        root.configure(bg=BACKGROUND, padx=28, pady=24)
         root.resizable(False, False)
         if WINDOWS and ICON.exists():
             root.iconbitmap(default=str(ICON))
         family = "Segoe UI" if WINDOWS else "DejaVu Sans"
-        ttk.Style(root).theme_use("clam")
-        ttk.Style(root).configure("Bar.Horizontal.TProgressbar", background=ACCENT, troughcolor=PANEL, borderwidth=0,
-                                  lightcolor=ACCENT, darkcolor=ACCENT, bordercolor=PANEL)
-        tk.Label(root, text=TITLE, bg=BACKGROUND, fg=INK, font=(family, 14, "bold"),
-                 anchor="w").pack(fill="x")
-        self.status = tk.Label(root, bg=BACKGROUND, fg=INK_SOFT, font=(family, 10), anchor="nw", justify="left",
+        heading = ("Segoe UI Semibold", 15) if WINDOWS else (family, 14, "bold")
+        tk.Label(root, text=TITLE, bg=BACKGROUND, fg=INK, font=heading, bd=0, padx=0, anchor="w").pack(fill="x")
+        self.status = tk.Label(root, bg=BACKGROUND, fg=INK_SOFT, font=(family, 10), bd=0, padx=0, anchor="nw", justify="left",
                                width=58, height=4)
         self.status.config(wraplength=self.status.winfo_reqwidth() - 8)  # ekran ölçeğine uyar
         self.status.pack(fill="x", pady=(8, 6))
-        self.bar = ttk.Progressbar(root, mode="indeterminate", style="Bar.Horizontal.TProgressbar")
+        self.bar = tk.Frame(root, bg=PANEL_HOVER, height=max(2, round(root.winfo_fpixels("1.5p"))))
+        self.runner = tk.Frame(self.bar, bg=INK)
+        self.bar_timer: str | None = None
         self.buttons = tk.Frame(root, bg=BACKGROUND)
-        self.buttons.pack(side="bottom", fill="x", pady=(14, 0))
-        self.font = (family, 10)
+        self.buttons.pack(side="bottom", fill="x", pady=(18, 0))
+        self.font = Font(root, (family, 10))
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.after(100, self.poll)
         self.start()
+        self.darken(root)
 
     def show(self, text: str, *buttons: tuple[str, object], busy: bool = False, error: bool = False) -> None:
-        self.status.config(text=text, fg=ERROR if error else INK_SOFT)
+        self.status.config(text=text, fg=INK_BODY if error else INK_SOFT)
+        if self.bar_timer:
+            self.root.after_cancel(self.bar_timer)
+            self.bar_timer = None
         if busy:
             self.bar.pack(fill="x")
-            self.bar.start(12)
+            self.slide(time.monotonic())
         else:
-            self.bar.stop()
             self.bar.pack_forget()
         for child in self.buttons.winfo_children():
             child.destroy()
         for i, (label, command) in enumerate(buttons):
-            tk.Button(self.buttons, text=label, command=command, font=self.font, relief="flat", bd=0, padx=14, pady=6,
-                      highlightthickness=0, bg=PANEL if i or busy else ACCENT, fg=INK if i or busy else BACKGROUND, activebackground=INK_SOFT,
-                      activeforeground=BACKGROUND, cursor="hand2").pack(side="left", padx=(0, 8))
+            self.button(label, command, primary=not (i or busy)).pack(side="left", padx=(0, 8))
+
+    def slide(self, started: float) -> None:
+        """Ne kadar süreceği bilinmeyen işin çizgisi: ışık soldan girer, sağdan çıkar."""
+        width = 0.25
+        position = (time.monotonic() - started) / 1.8 % 1
+        self.runner.place(relx=position * (1 + width) - width, relwidth=width, relheight=1)
+        self.bar_timer = self.root.after(16, self.slide, started)
+
+    def button(self, label: str, command, primary: bool) -> tk.Button:
+        height = round(self.font.metrics("linespace") * 2)
+        size = self.font.measure(label) + height + 4, height
+        fill, hover, edge, ink = (ACCENT, ACCENT_HOVER, ACCENT, BACKGROUND) if primary else (PANEL, PANEL_HOVER, EDGE, INK_BODY)
+        rest, active = pill(*size, fill, edge), pill(*size, hover, hover if primary else INK_SOFT)
+        button = tk.Button(self.buttons, text=label, command=command, font=self.font, image=rest, compound="center",
+                           relief="flat", overrelief="flat", bd=0, padx=0, pady=0, highlightthickness=0, bg=BACKGROUND,
+                           activebackground=BACKGROUND, fg=ink, activeforeground=ink, cursor="hand2")
+        button.images = rest, active  # Tk resme sahip çıkmaz; silinmesin
+        for event, image in (("<Enter>", active), ("<FocusIn>", active), ("<Leave>", rest), ("<FocusOut>", rest)):
+            button.bind(event, lambda _, image=image: button.config(image=image))
+        return button
+
+    @staticmethod
+    def darken(window: tk.Tk | tk.Toplevel) -> None:
+        if WINDOWS:
+            window.update_idletasks()
+            dark_title(int(window.wm_frame(), 16))
 
     def start(self) -> None:
         if self.launcher:
@@ -498,11 +564,13 @@ class Window:
     def details(self) -> None:
         window = tk.Toplevel(self.root, bg=BACKGROUND)
         window.title("Ayrıntılar")
-        text = tk.Text(window, width=100, height=26, bg=PANEL, fg=INK, relief="flat", padx=10, pady=10)
+        text = tk.Text(window, width=100, height=26, bg=PANEL, fg=INK_BODY, relief="flat", padx=16, pady=14,
+                       font=("Consolas" if WINDOWS else "DejaVu Sans Mono", 9), highlightthickness=0)
         text.insert("1.0", LOG.read_text("utf-8", "replace")[-20000:])
         text.see("end")
         text.config(state="disabled")
         text.pack(fill="both", expand=True)
+        self.darken(window)
 
     def shortcut(self) -> None:
         done = create_shortcut()
