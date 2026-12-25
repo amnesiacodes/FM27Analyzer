@@ -4,36 +4,18 @@ title FM27 Kadro ve Taktik Analizi
 cd /d "%~dp0"
 
 if not exist "requirements.txt" goto :zip
-if not exist "app.py" goto :zip
+if not exist "src\launcher.pyw" goto :zip
 
+rem Bu pencere yalnizca Python'u bulur ve kapanir. Kurulum ve calisma src\launcher.pyw icinde.
+set "CHECK=import sys, tkinter; sys.exit(sys.version_info < (3, 11))"
 set "PY="
-py -c "import sys; sys.exit(sys.version_info < (3, 11))" >nul 2>&1 && set "PY=py"
-if defined PY goto :python_ok
-python -c "import sys; sys.exit(sys.version_info < (3, 11))" >nul 2>&1 && set "PY=python"
+py -c "%CHECK%" >nul 2>&1 && set "PY=pyw"
+if defined PY goto :ac
+python -c "%CHECK%" >nul 2>&1 && set "PY=pythonw"
 if not defined PY goto :python_yok
 
-:python_ok
-if exist ".venv\Scripts\python.exe" goto :paketler
-echo.
-echo  Ilk kurulum yapiliyor. Birkac dakika surebilir, pencereyi kapatma.
-echo.
-%PY% -m venv .venv
-if errorlevel 1 goto :hata
-
-:paketler
-fc /b requirements.txt ".venv\kurulu.txt" >nul 2>&1
-if not errorlevel 1 goto :calistir
-echo  Gerekli parcalar indiriliyor...
-".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt
-if errorlevel 1 goto :hata
-copy /y requirements.txt ".venv\kurulu.txt" >nul
-
-:calistir
-echo.
-echo  Uygulama aciliyor. Tarayicida yeni bir sekme acilacak.
-echo  Kapatmak icin bu pencereyi kapat.
-echo.
-".venv\Scripts\python.exe" -m streamlit run app.py
+:ac
+start "" %PY% "src\launcher.pyw"
 if errorlevel 1 goto :hata
 exit /b 0
 

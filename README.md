@@ -20,10 +20,14 @@ Kod bilmene ya da komut yazmana gerek yok. İlk kurulum birkaç dakika sürer ve
 **3. Uygulamayı aç.**
 
 - Ayıkladığın klasörde **Baslat** dosyasına çift tıkla.
-- Siyah bir pencere açılır. İlk seferde gerekli parçaları indirir, bitene kadar kapatma.
+- Küçük bir pencere açılır. İlk seferde gerekli parçaları indirir, bitene kadar kapatma.
 - Uygulama tarayıcında kendiliğinden açılır. Denemek için soldaki **Örnek Kadroyla Test Et** butonuna bas.
 
-Sonraki açılışlarda yalnızca **Baslat** dosyasına çift tıklaman yeter. Kapatmak için siyah pencereyi kapat.
+**İstersen kısayol ekle.** Penceredeki **Masaüstüne kısayol ekle** butonuna bas. Sonraki açılışlarda masaüstündeki
+**FM27 Analiz** simgesine çift tıklaman yeter. Klasörü taşırsan **Baslat** ile açıp kısayolu yeniden ekle.
+
+Uygulamayı kapatmak için küçük pencereyi kapat. Yalnızca tarayıcı sekmesini kapatırsan uygulama açık kalır;
+**Tarayıcıda aç** butonuyla geri dönebilirsin.
 
 ### Güncelleme
 
@@ -60,7 +64,8 @@ ZIP bir kopyadır, GitHub'a bağlı değildir. Bu yüzden **Guncelle** ve `git p
 | "Uygulama dosyalari bulunamadi" | ZIP'in içinden açmışsın. Önce **Tümünü Ayıkla** de. |
 | "Permission denied" ya da "Erişim engellendi" | Klasörü **Belgeler** içine taşı. `Program Files` ve `Windows` klasörlerine yazma izni yoktur. |
 | "There is no tracking information" | Klasör ZIP ile indirilmiş. ZIP'i yeniden indirerek güncelle. |
-| Tarayıcı açılmadı | Siyah pencere açıkken tarayıcının adres çubuğuna `localhost:8501` yaz. |
+| Tarayıcı açılmadı | Küçük penceredeki **Tarayıcıda aç** butonuna bas. |
+| Küçük pencerede kırmızı yazı | Yazanı yap, sonra **Tekrar dene**'ye bas. Olmazsa **Ayrıntılar**'ın ekran görüntüsünü al. |
 
 <details>
 <summary>macOS, Linux ya da terminal kullanmak isteyenler</summary>
@@ -132,10 +137,12 @@ Rol adları Türkçe FM'deki yerleşik karşılıklarıyla yazılır (Sweeper Ke
 ## Proje yapısı
 
 ```
-Baslat.bat              Windows'ta kurar ve açar
+Baslat.bat              Windows'ta başlatıcıyı açar
 Guncelle.bat            Windows'ta git ile günceller
 app.py                  Streamlit arayüzü
+data/icon.ico           Başlatıcının simgesi
 data/sample_squad.html  22 kurgu oyunculu örnek kadro
+src/launcher.pyw        Kuran, açan ve kapatan küçük pencere
 src/exports.py          Oyunun dışa aktarma klasöründeki en yeni dosya
 src/parser.py           Dosya okuma, başlık ve mevki çözümleme
 src/roles_config.py     Roller, ağırlıklar, dizilişler
