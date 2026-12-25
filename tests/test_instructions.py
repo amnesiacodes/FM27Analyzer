@@ -85,9 +85,8 @@ def test_menu_matches_the_game():
 
 def test_verified_names_replace_the_file():
     assert not set(_SCREEN_OPTIONS) & set(_SOURCED_OPTIONS) and not set(_LIKELY_OPTIONS) & (set(_SCREEN_OPTIONS) | set(_SOURCED_OPTIONS))
-    for names, confirmed in ((_SCREEN_OPTIONS, True), (_SOURCED_OPTIONS, True), (_LIKELY_OPTIONS, False)):
-        for (setting, option), name in names.items():
-            assert (SETTINGS[setting].options[option].name, SETTINGS[setting].options[option].confirmed) == (name, confirmed)
+    names = _SCREEN_OPTIONS | _SOURCED_OPTIONS | _LIKELY_OPTIONS
+    assert {(s.key, o.key): o.name for s in SETTINGS.values() for o in s.options.values()} == names
     assert set(_SCREEN_CARDS) <= {c.key for c in CARDS} | set(SETTINGS)
 
 

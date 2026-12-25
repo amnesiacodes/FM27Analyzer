@@ -141,6 +141,7 @@ _LIKELY_OPTIONS = {
     ("trigger_press", "less_often"): "Az Şiddetli",
     ("trigger_press", "much_less_often"): "Çok Az Şiddetli",
 }
+_OPTIONS = _SCREEN_OPTIONS | _SOURCED_OPTIONS | _LIKELY_OPTIONS
 # Dosyada "ek" olarak duran bu orta seçenek iki kaynakta da yok; oyunda yalnızca iki seçenek var.
 _NOT_IN_GAME = {("play_for_set_pieces", "balanced")}
 # Ortadaki seçenek yerine başka bir varsayılanla gelen talimatlar.
@@ -154,7 +155,6 @@ class Option:
     key: str
     name: str
     english: str
-    confirmed: bool  # adı oyundan ya da oyun metnini kullanan bir kaynaktan doğrulandı mı
 
 
 @dataclass(frozen=True)
@@ -187,9 +187,7 @@ def _setting(raw: dict, name: str) -> Setting:
         key = (raw["id"], option["id"])
         if key in _NOT_IN_GAME:
             continue
-        known = _SCREEN_OPTIONS.get(key) or _SOURCED_OPTIONS.get(key)
-        label = known or _LIKELY_OPTIONS.get(key) or option["ad"]
-        options[option["id"]] = Option(option["id"], label, option["adEn"], known is not None)
+        options[option["id"]] = Option(option["id"], _OPTIONS[key], option["adEn"])
     return Setting(raw["id"], name, raw["adEn"], options)
 
 

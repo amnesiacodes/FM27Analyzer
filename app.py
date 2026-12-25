@@ -10,7 +10,7 @@ import streamlit as st
 
 from src.analyzer import rate_players, team_profile, zone_depth
 from src.exports import latest_export
-from src.instructions_config import CARDS, IN_POSSESSION, OUT_OF_POSSESSION, Card, Option
+from src.instructions_config import CARDS, IN_POSSESSION, OUT_OF_POSSESSION, Card
 from src.parser import MissingAttributesError, ParsedSquad, SquadParseError, parse_squad
 from src.roles_config import IP, OOP, POSITION_LABELS, ROLES
 from src.tactic_engine import Instruction, Tactic, choose_tactics
@@ -184,8 +184,7 @@ CARDS_PER_ROW = 5  # oyundaki menüyle aynı
 def show_instructions(tactic: Tactic) -> None:
     """Oyundaki Takım Talimatları menüsü: aynı sekmeler, aynı sırada kartlar, karta basınca bütün seçenekler."""
     st.markdown("**Takım Talimatları**")
-    st.caption("Kartlar oyundaki menüyle aynı sırada. Bütün seçenekleri görmek için kartın altındaki düğmeye bas. "
-               "Yanında \\* olan adlar doğrulanamadı, oyunda biraz farklı yazabilir.")
+    st.caption("Kartlar oyundaki menüyle aynı sırada. Bütün seçenekleri görmek için kartın altındaki düğmeye bas.")
     chosen = {item.key: item for item in tactic.instructions}
     for tab, phase in zip(st.tabs([IN_POSSESSION, OUT_OF_POSSESSION]), (IN_POSSESSION, OUT_OF_POSSESSION)):
         cards = [card for card in CARDS if card.phase == phase]
@@ -196,25 +195,21 @@ def show_instructions(tactic: Tactic) -> None:
                         show_card(card, [chosen[setting.key] for setting in card.settings])
 
 
-def option_name(option: Option) -> str:
-    return plain(option.name if option.confirmed else f"{option.name} *")
-
-
 def show_card(card: Card, items: list[Instruction]) -> None:
     st.markdown(f":small[:orange[**{plain(card.name)}**]]")
     for item in items:
         label = f"{plain(item.setting.name)}: " if len(items) > 1 else ""
-        st.markdown(f"{label}**{option_name(item.option)}**")
+        st.markdown(f"{label}**{plain(item.option.name)}**")
     for item in items:
         if item.reason:
             st.caption(plain(item.reason))
-    with st.popover("Seçenekler", width="stretch"):
+    with st.popover("Hepsi", width="stretch"):
         st.caption(f"{plain(card.english)}: {plain(card.summary)}")
         for item in items:
             if len(items) > 1:
                 st.markdown(f"**{plain(item.setting.name)}** ({plain(item.setting.english)})")
             st.markdown("\n".join(
-                f"- {'✅ **' + option_name(o) + '**' if o is item.option else option_name(o)} :small[:gray[{plain(o.english)}]]"
+                f"- {'✅ **' + plain(o.name) + '**' if o is item.option else plain(o.name)} :small[:gray[{plain(o.english)}]]"
                 for o in item.setting.options.values()
             ))
 
