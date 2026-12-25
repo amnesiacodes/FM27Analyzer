@@ -3,6 +3,16 @@
 Football Manager kadro dosyanı okur, oyuncuları rollere göre puanlar ve kadrona en uygun iki taktiği
 (Plan A ve Plan B) saha haritası, ilk 11 ve takım talimatlarıyla birlikte çıkarır.
 
+## Geliştirme sürüyor
+
+> **Bu program hâlâ geliştiriliyor.** Kullanırken hatalarla ve sorunlarla karşılaşabilirsin.
+
+- **Hata ya da önerin varsa** [issue aç](https://github.com/amnesiacodes/FM27Analyzer/issues/new). Ne yaptığını, ne
+  olduğunu yaz, varsa ekran görüntüsü ekle.
+- **Kodla katkı vermek istersen** [pull request](https://github.com/amnesiacodes/FM27Analyzer/pulls) gönderebilirsin.
+
+Issue ve pull request'ler aktif olarak inceleniyor.
+
 ## Kurulum (Windows)
 
 Kod bilmene ya da komut yazmana gerek yok. İlk kurulum birkaç dakika sürer ve bir kez yapılır.
