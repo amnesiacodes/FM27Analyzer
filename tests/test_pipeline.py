@@ -233,3 +233,6 @@ def test_app_runs_with_sample():
     app.sidebar.button[0].click().run()
     assert not app.exception and not app.error
     assert [t.label for t in app.tabs] == ["Plan A (Ana Taktik)", "Plan B (Alternatif Taktik)"]
+    app.multiselect[0].select("Can Özdemir").run()
+    assert not app.exception and app.metric[0].value == "21"
+    assert all("Can Özdemir" not in d.value.to_string() for d in app.dataframe)

@@ -32,14 +32,15 @@ st.set_page_config(page_title="FM27 Kadro ve Taktik Analizi", page_icon="⚽", l
 
 
 @st.cache_data(show_spinner="Kadro inceleniyor...", max_entries=8)
-def analyse(raw: bytes):
+def analyse(raw: bytes, excluded: tuple[str, ...]):
     parsed = parse_squad(raw)
-    profile = team_profile(parsed.df)
-    return parsed, rate_players(parsed.df), profile, choose_tactics(parsed.df, profile)
+    squad = parsed.df[~parsed.df["name"].isin(excluded)].reset_index(drop=True)
+    profile = team_profile(squad)
+    return parsed, squad, rate_players(squad), profile, choose_tactics(squad, profile)
 
 
 @st.cache_data(show_spinner=False, max_entries=16)
-def tactic_png(_tactic: Tactic, title: str, raw: bytes) -> bytes:
+def tactic_png(_tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...]) -> bytes:
     buffer = io.BytesIO()
     draw_tactic(_tactic, title).savefig(buffer, format="png", dpi=150, facecolor="#0E1512")
     return buffer.getvalue()
@@ -96,9 +97,9 @@ def show_summary(squad: pd.DataFrame, rated: pd.DataFrame, profile) -> None:
         top = rated.head(11)
         st.dataframe(
             pd.DataFrame({
-                "Oyuncu": top["name"], "Yaş": top["age"], "Mevki": top["best_position"].map(POSITION_LABELS),
+                "Oyuncu": top["name"], "Uyum": top["best_score"], **({"Yaş": top["age"]} if len(known_ages) else {}),
+                "Mevki": top["best_position"].map(POSITION_LABELS),
                 "En İyi Rol": [f"{ROLES[r].name} ({d})" for r, d in zip(top["best_role"], top["best_duty"])],
-                "Uyum": top["best_score"],
             }),
             hide_index=True, width="stretch", height=422, column_config={"Uyum": SCORE},
         )
@@ -113,7 +114,7 @@ def lineup_table(tactic: Tactic) -> pd.DataFrame:
         [
             {
                 "Mevki": a.position_label, "Oyuncu": a.player if a.natural else f"{a.player} *",
-                "Rol (Görev)": f"{a.role} ({a.duty})", "Uyum": a.score,
+                "Uyum": a.score, "Rol (Görev)": f"{a.role} ({a.duty})",
             }
             for a in tactic.lineup
         ]
@@ -131,7 +132,7 @@ def game_roles_table(tactic: Tactic) -> pd.DataFrame:
     )
 
 
-def show_tactic(tactic: Tactic, title: str, raw: bytes) -> None:
+def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...]) -> None:
     formation = tactic.formation
     st.subheader(f"{formation.shape} {formation.title}")
     cols = st.columns(4)
@@ -143,7 +144,7 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes) -> None:
 
     left, right = st.columns(2)
     with left:
-        png = tactic_png(tactic, title, raw)
+        png = tactic_png(tactic, title, raw, excluded)
         st.image(png, width="stretch")
         st.download_button("Haritayı PNG indir", png, f"{title}_{formation.shape}.png".replace(" ", "_"), "image/png",
                            key=f"png-{title}")
@@ -191,7 +192,9 @@ def main() -> None:
         st.info("Soldan FM kadro dosyanı yükle ya da **Örnek Kadroyla Test Et** butonuna bas.")
         return
     try:
-        parsed, rated, profile, (plan_a, plan_b) = analyse(raw)
+        names = sorted(parse_squad(raw).df["name"].unique())
+        excluded = tuple(st.multiselect("Kadro dışı (sakat, cezalı, satılık)", names, placeholder="Oyuncu seç"))
+        parsed, squad, rated, profile, (plan_a, plan_b) = analyse(raw, excluded)
     except MissingAttributesError as error:
         show_without_attributes(str(error), error.squad)
         return
@@ -210,13 +213,13 @@ def main() -> None:
             if parsed.unknown_headers:
                 st.write("Kullanılmayan sütunlar:", ", ".join(parsed.unknown_headers))
 
-    show_summary(parsed.df, rated, profile)
+    show_summary(squad, rated, profile)
     st.divider()
     for tab, tactic, title in zip(
         st.tabs(["Plan A (Ana Taktik)", "Plan B (Alternatif Taktik)"]), (plan_a, plan_b), ("Plan A", "Plan B")
     ):
         with tab:
-            show_tactic(tactic, title, raw)
+            show_tactic(tactic, title, raw, excluded)
 
 
 main()
