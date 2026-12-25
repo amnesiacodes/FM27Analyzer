@@ -96,6 +96,14 @@ class ParsedSquad:
     warnings: list[str] = field(default_factory=list)
 
 
+class MissingAttributesError(SquadParseError):
+    """Oyuncular okundu ama puan verecek kadar özellik sütunu yok. `squad` okunanları taşır."""
+
+    def __init__(self, message: str, squad: ParsedSquad):
+        super().__init__(message)
+        self.squad = squad
+
+
 def fold(text: str) -> str:
     """Büyük/küçük harf, aksan, boşluk ve noktalama farklarını yok sayan anahtar."""
     text = text.replace("ı", "i").replace("İ", "i").lower()
@@ -253,11 +261,6 @@ def parse_squad(source: bytes | str | Path) -> ParsedSquad:
         if column not in mapping:
             raise SquadParseError(f"'{label}' sütunu bulunamadı. Dışa aktardığın görünüme bu sütunu ekle.")
     missing = [a for a in ATTRIBUTES if a not in mapping]
-    if len(ATTRIBUTES) - len(missing) < MIN_ATTRIBUTES:
-        raise SquadParseError(
-            f"Yalnızca {len(ATTRIBUTES) - len(missing)} özellik sütunu tanındı, en az {MIN_ATTRIBUTES} gerekiyor. "
-            "Görünüme oyuncu özelliklerini ekleyip yeniden dışa aktar."
-        )
 
     def cell(row: list[str], key: str) -> str:
         i = mapping.get(key, -1)
@@ -287,4 +290,12 @@ def parse_squad(source: bytes | str | Path) -> ParsedSquad:
         raise SquadParseError("Tabloda okunabilir oyuncu satırı yok.")
     df = pd.DataFrame(records)
     df[["age", *ATTRIBUTES]] = df[["age", *ATTRIBUTES]].astype(int)
-    return ParsedSquad(df, missing, unknown, warnings)
+    parsed = ParsedSquad(df, missing, unknown, warnings)
+    found = len(ATTRIBUTES) - len(missing)
+    if found < MIN_ATTRIBUTES:
+        raise MissingAttributesError(
+            f"{len(df)} oyuncu okundu ama dosyada oyuncu özellikleri yok ya da tanınamadı "
+            f"({found} özellik sütunu bulundu, en az {MIN_ATTRIBUTES} gerekiyor). Yanıltıcı olmasın diye taktik üretilmedi.",
+            parsed,
+        )
+    return parsed

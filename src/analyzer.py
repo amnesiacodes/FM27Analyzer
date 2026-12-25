@@ -119,6 +119,16 @@ def _metric_value(squad: pd.DataFrame, metric: Metric) -> float | None:
     return None if pd.isna(mean) else round(float(mean) * 5, 1)
 
 
+def zone_depth(squad: pd.DataFrame) -> pd.DataFrame:
+    """Özellik gerektirmeden, yalnızca mevkilere bakarak bölge derinliği."""
+    rows = []
+    for zone, (positions, _, wanted) in ZONES.items():
+        names = _plays(squad, positions)["name"].tolist()
+        status = "derinlik az" if len(names) < wanted else "yeterli"
+        rows.append({"Bölge": zone, "Oyuncu": len(names), "Gereken": wanted, "Durum": status, "Kimler": ", ".join(names)})
+    return pd.DataFrame(rows)
+
+
 def _zone_table(rated: pd.DataFrame) -> pd.DataFrame:
     players = rated.to_dict("records")
     rows = []

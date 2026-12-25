@@ -7,13 +7,21 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from src.analyzer import rate_players, team_profile
-from src.parser import SquadParseError, parse_squad
+from src.analyzer import rate_players, team_profile, zone_depth
+from src.parser import MissingAttributesError, ParsedSquad, SquadParseError, parse_squad
 from src.roles_config import POSITION_LABELS, ROLES, fm27_roles
 from src.tactic_engine import IN_POSSESSION, OUT_OF_POSSESSION, TRANSITION, Tactic, choose_tactics
 from src.visualizer import draw_tactic
 
 SAMPLE = Path(__file__).parent / "data" / "sample_squad.html"
+EXPORT_STEPS = """
+1. FM27'de **Kadro** ekranını aç.
+2. Görünüm menüsünden **Create Copy Of Current View** (geçerli görünümün kopyasını oluştur) seçeneğini seç.
+3. Bu görünüme elle **bir tane** özellik sütunu ekle, örneğin Bitiricilik.
+4. **Ctrl+F8**'e bas. Eklenti 47 özellik sütununun tamamını ekler.
+5. Hiçbir oyuncuyu seçmeden **F8**'e bas.
+6. `Belgeler/Sports Interactive/Football Manager 27/exports` klasöründeki yeni `.html` dosyasını buraya yükle.
+"""
 SCORE = st.column_config.NumberColumn("Uyum", format="%%%.0f", width="small")
 
 st.set_page_config(page_title="FM27 Kadro ve Taktik Analizi", page_icon="⚽", layout="wide")
@@ -154,6 +162,18 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes) -> None:
                 st.caption(item.english + (f"  \nKadroya göre ayarlandı: {item.reason}" if item.reason else ""))
 
 
+def show_without_attributes(message: str, parsed: ParsedSquad) -> None:
+    st.error(message)
+    st.subheader("Özellikleri içeren dosyayı alma")
+    st.markdown(EXPORT_STEPS)
+    st.caption("Adımlar FM27 Print Screen Export eklentisi içindir.")
+    if parsed.unknown_headers:
+        with st.expander("Dosyada tanınmayan sütunlar"):
+            st.write(", ".join(parsed.unknown_headers))
+    st.subheader("Bu dosyadan çıkan mevki derinliği")
+    st.dataframe(zone_depth(parsed.df), hide_index=True, width="stretch")
+
+
 def main() -> None:
     st.title("FM27 Kadro ve Taktik Analizi")
     raw = sidebar()
@@ -162,14 +182,19 @@ def main() -> None:
         return
     try:
         parsed, rated, profile, (plan_a, plan_b) = analyse(raw)
+    except MissingAttributesError as error:
+        show_without_attributes(str(error), error.squad)
+        return
     except (SquadParseError, ValueError) as error:
         st.error(str(error))
         return
 
     for warning in parsed.warnings:
         st.warning(warning)
+    if parsed.missing_attributes:
+        st.warning(f"{len(parsed.missing_attributes)} özellik sütunu eksik. Puanlar yalnızca bulunan özelliklerle hesaplandı.")
     if parsed.missing_attributes or parsed.unknown_headers:
-        with st.expander(f"Dosya notları: {len(parsed.missing_attributes)} özellik sütunu eksik"):
+        with st.expander("Dosya notları"):
             if parsed.missing_attributes:
                 st.write("Dosyada bulunamayan özellikler:", ", ".join(parsed.missing_attributes))
             if parsed.unknown_headers:

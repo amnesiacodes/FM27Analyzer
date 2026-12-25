@@ -26,8 +26,11 @@ Tarayıcıda `http://localhost:8501` açılır. Denemek için soldaki **Örnek K
 Bunu resmi olmayan topluluk eklentileri yapıyor:
 
 - Windows ve Linux: [FM27 Print Screen Export](https://www.fmscout.com/a-fm27-exporter.html).
-  `Ctrl+F8` 47 özellik sütununu görünüme ekler, `F8` listeyi dışa aktarır. Dosyalar
-  `Belgeler/Sports Interactive/Football Manager 27/exports` klasörüne yazılır.
+  Dışa aktarma yalnızca ekrandaki sütunları yazar, bu yüzden önce özellikleri görünüme ekle:
+  1. **Kadro** ekranında görünüm menüsünden *Create Copy Of Current View* seç.
+  2. Görünüme elle bir özellik sütunu ekle.
+  3. `Ctrl+F8` ile 47 özelliğin tamamını ekle, sonra hiçbir oyuncuyu seçmeden `F8`'e bas.
+  4. Dosya `Belgeler/Sports Interactive/Football Manager 27/exports` klasörüne yazılır.
 - macOS (Apple Silicon): [fm27-player-export-macos](https://github.com/oeknudsen/fm27-player-export-macos).
 
 Bu eklentiler oyuna BepInEx ile kod yükler; kurup kurmamak senin kararın.

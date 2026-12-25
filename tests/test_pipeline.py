@@ -7,8 +7,8 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from streamlit.testing.v1 import AppTest
 
 from src import parser
-from src.analyzer import role_score, team_profile
-from src.parser import ATTRIBUTES, SquadParseError, parse_positions, parse_squad, to_attribute
+from src.analyzer import role_score, team_profile, zone_depth
+from src.parser import ATTRIBUTES, MissingAttributesError, SquadParseError, parse_positions, parse_squad, to_attribute
 from src.roles_config import FORMATIONS, POSITION_ROLES, ROLES, fm27_roles
 from src.tactic_engine import choose_tactics, evaluate
 from src.visualizer import draw_tactic
@@ -73,7 +73,11 @@ def test_attribute_cleaning(raw, expected):
 @pytest.mark.parametrize("text,expected", [
     ("GK", ["GK"]), ("D/WB (R), DM, M (C)", ["DR", "WBR", "DM", "MC"]), ("D (RLC)", ["DR", "DL", "DC"]),
     ("M/AM (RL), ST (C)", ["MR", "ML", "AMR", "AML", "ST"]), ("DOS, OS (M)", ["DM", "MC"]),
-    ("Stoper, Sağ Bek", ["DC", "DR"]), ("OOS (SğSl)", ["AMR", "AML"]), ("?", []),
+    ("Stoper, Sağ Bek", ["DC", "DR"]), ("OOS (SğSl)", ["AMR", "AML"]),
+    # Türkçe FM27 dosyasında görülen yazımlar
+    ("KL", ["GK"]), ("D/KB (Sğ)", ["DR", "WBR"]), ("D (SlM)", ["DL", "DC"]), ("DOS, OS (SlM)", ["DM", "ML", "MC"]),
+    ("OS (Sğ), OOS (SğSl)", ["MR", "AMR", "AML"]), ("DOS, OS/OOS (M)", ["DM", "MC", "AMC"]),
+    ("OOS (Sl), ST (M)", ["AML", "ST"]), ("D/KB/OS/OOS (Sl)", ["DL", "WBL", "ML", "AML"]), ("?", []),
 ])
 def test_positions(text, expected):
     assert parse_positions(text) == expected
@@ -83,6 +87,24 @@ def test_positions(text, expected):
 def test_bad_files_raise_readable_error(bad):
     with pytest.raises(SquadParseError):
         parse_squad(bad)
+
+
+def _status_view(rows: int = 12) -> str:
+    """Türkçe FM27'nin varsayılan kadro görünümü: istatistik var, özellik yok."""
+    head = ["Seçildi", "Bil", "Oyuncu", "Mevki", "Knd", "Mko", "Mor", "Form", "Maç", "Ort."]
+    body = [["KL", "", f"Oyuncu {i}", "D/KB (Sğ)", "93", "100", "18", "", "12 (1)", "6,92"] for i in range(rows)]
+    def line(cells, tag):
+        return "<tr>" + "".join(f"<{tag}>{c}</{tag}>" for c in cells) + "</tr>"
+
+    return "<table>" + line(head, "th") + "".join(line(r, "td") for r in body) + "</table>"
+
+
+def test_view_without_attributes_is_refused_but_readable():
+    with pytest.raises(MissingAttributesError) as error:
+        parse_squad(_status_view())
+    squad = error.value.squad
+    assert len(squad.df) == 12 and squad.df["positions"].iloc[0] == ["DR", "WBR"]
+    assert zone_depth(squad.df).set_index("Bölge").loc["Sağ bek", "Oyuncu"] == 12
 
 
 def test_config_is_consistent():
