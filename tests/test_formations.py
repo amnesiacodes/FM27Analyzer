@@ -76,12 +76,12 @@ GAME_ROLES = {
         "GK": "Kaleci, Libero Kaleci, Çizgi Kalecisi",
         "DC": "Stoper, Kesici Stoper, Alan Savunan Stoper, Kenar Stoper, Dar Alanda Oynayan Stoper, "
               "Geniş Alanda Oynayan Stoper",
-        "DL": "Bek, Presçi Bek, Alan Savunan Bek",
+        "DL": "Standart Bek, Presçi Bek, Alan Savunan Bek",
         "WBL": "Kanat Bek, Presçi Kanat Bek, Alan Savunan Kanat Bek",
         "DM": "Defansif Orta Saha, İçeri Sarkan Defansif Orta Saha, Presçi Defansif Orta Saha, "
               "Karşılayıcı Defansif Orta Saha, Geniş Alanda Oynayan Defansif Orta Saha",
         "MC": "Merkez Orta Saha, Presçi Merkez Orta Saha, Markajcı Merkez Orta Saha, Geniş Bölgede Oynayan Merkez Orta Saha",
-        "ML": "Dış Kanat Orta Saha, Çalışkan Dış Orta Saha, Pres Kırıcı Dış Orta Saha",
+        "ML": "Çalışkan Kanat Oyuncusu, Çalışkan Dış Orta Saha, Pres Kırıcı Dış Orta Saha",
         "AML": "Kanat Oyuncusu, Takipçi Kanat, İç Koridorda Bekleyen Kanat, Hareketli Kanat Oyuncusu",
         "AMC": "Ofansif Orta Saha, Takipçi Ofansif Orta Saha, Pres Kırıcı Merkez Ofansif Orta Saha, Hareketli Ofansif Orta Saha",
         "ST": "Merkez Forvet, Takipçi Forvet, Bağlantı Oyuncusu, Hareketli Forvet",
