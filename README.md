@@ -50,6 +50,8 @@ Uygulama kendiliğinden güncellenmez. Nasıl güncelleyeceğin, onu nasıl indi
 
 ZIP bir kopyadır, GitHub'a bağlı değildir. Bu yüzden **Guncelle** ve `git pull` o klasörde çalışmaz.
 
+Her sürümde nelerin değiştiği [değişiklik günlüğünde](CHANGELOG.md) yazar.
+
 <details>
 <summary>Tek tıkla güncelleyebilmek için Git ile kurma</summary>
 
@@ -76,7 +78,7 @@ ZIP bir kopyadır, GitHub'a bağlı değildir. Bu yüzden **Guncelle** ve `git p
 | "There is no tracking information" | Klasör ZIP ile indirilmiş. ZIP'i yeniden indirerek güncelle. |
 | "WebView2 bileşeni gerekiyor" | Pencere bu ücretsiz Microsoft bileşenini kullanır; Windows 11'de hazır gelir. **İndir**'e bas, inen dosyayı aç, sonra **Tekrar dene** de. |
 | "Uygulama penceresi açılamadı" | **Tekrar dene**'ye bas. Olmazsa **Tarayıcıda aç** ile aynı uygulamayı tarayıcında kullanabilirsin. |
-| Küçük pencerede kırmızı yazı | Yazanı yap, sonra **Tekrar dene**'ye bas. Olmazsa **Ayrıntılar**'ın ekran görüntüsünü al. |
+| Küçük pencerede hata yazısı | Yazanı yap, sonra **Tekrar dene**'ye bas. Olmazsa **Ayrıntılar**'ın ekran görüntüsünü al. |
 
 <details>
 <summary>macOS, Linux ya da terminal kullanmak isteyenler</summary>
@@ -190,6 +192,7 @@ src/tactic_engine.py    Plan A/B, ilk 11, talimatlar
 src/visualizer.py       İki fazın saha haritası
 src/style.css           Arayüzün renkleri ve kutuları (temanın geri kalanı .streamlit/config.toml)
 static/                 Arayüzün yazı tipi Inter ve lisansı (SIL OFL 1.1)
+CHANGELOG.md            Sürümlerde nelerin değiştiği
 LICENSE.md              Lisans
 tests/                  Testler (pip install pytest && pytest)
 ```
