@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
-from .analyzer import DEPTH_GROUPS, METRICS, TeamProfile, role_score, team_profile
+from .analyzer import DEPTH_GROUPS, METRICS, WEAK_ZONE_MARGIN, TeamProfile, role_score, team_profile
 from .instructions_config import SETTINGS, Option, Setting
 from .parser import ATTRIBUTE_GROUPS
 from .roles_config import (
@@ -111,6 +111,7 @@ class Tactic:
     mentality: Mentality
     instructions: list[Instruction]
     rationale: str
+    weak_spots: list[tuple[str, float]]  # (mevki, uyum)
 
 
 # --- İlk 11 ------------------------------------------------------------------------
@@ -305,7 +306,8 @@ def build_tactic(board: Board, c: Candidate, profile: TeamProfile) -> Tactic:
         depth_bonus=round(c.bonus, 1),
         mentality=mentality,
         instructions=build_instructions(c.system, lineup, starters, mentality),
-        rationale=_rationale(lineup, c.xi),
+        rationale=_rationale(c.xi),
+        weak_spots=_weak_spots(lineup, c.xi),
     )
 
 
@@ -776,11 +778,14 @@ def _oop_reason(c: Candidate, lineup: list[Assignment], profile: TeamProfile) ->
     return text + f"Aynı 11 oyuncudan {len(moves)} tanesi yer değiştiriyor: {', '.join(moves)}."
 
 
-def _rationale(lineup: list[Assignment], xi: float) -> str:
-    best, worst = max(lineup, key=lambda a: a.score), min(lineup, key=lambda a: a.score)
-    return (
-        f"Oyundaki 10 sistem, birlikte kullanılabilen dizilişlerle denendi; kadrona en uygun seçeneklerden biri bu. "
-        f"İlk 11'in iki fazdaki rol uyumu ortalama %{xi:.0f}. En iyi eşleşme {best.player} "
-        f"({ROLES[best.ip_role].label(IP)}, %{best.score:.0f}), en zayıf halka {worst.position_label} mevkisinde "
-        f"{worst.player} (%{worst.score:.0f})."
-    )
+def _rationale(xi: float) -> str:
+    return f"Oyundaki 10 sistem içinde kadrona en uygun seçeneklerden biri; ilk 11'in rollerine uyumu %{xi:.0f}."
+
+
+def _weak_spots(lineup: list[Assignment], xi: float) -> list[tuple[str, float]]:
+    """Bu planda uyumu ilk 11 ortalamasının belirgin gerisinde kalan mevkiler (ad, en düşük uyum), en zayıfı başta."""
+    lowest: dict[str, float] = {}
+    for a in sorted(lineup, key=lambda a: a.score):
+        if a.score < xi - WEAK_ZONE_MARGIN:
+            lowest.setdefault(a.position_label, a.score)
+    return list(lowest.items())

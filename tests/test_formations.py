@@ -136,5 +136,8 @@ def test_plans_are_consistent(plans):
             for p in plan.lineup:
                 assert p.ip_role in roles_for(p.ip_slot.position, IP) and p.oop_role in roles_for(p.oop_slot.position, OOP)
                 assert not p.moves or p.player in plan.oop_reason
-            for short in (plan.system_short, plan.formation_short, plan.oop_short, plan.mentality.short):
+            weak = {label for label, _ in plan.weak_spots}
+            assert all(p.score >= plan.xi_score - 4.1 for p in plan.lineup if p.position_label not in weak)
+            assert [s for _, s in plan.weak_spots] == sorted(s for _, s in plan.weak_spots)
+            for short in (plan.rationale, plan.system_short, plan.formation_short, plan.oop_short, plan.mentality.short):
                 assert short.endswith(".") and short.count(".") == 1 and len(short) <= 110, short  # planda tek kısa cümle

@@ -159,6 +159,8 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
             badge, why = st.columns([2, 3], vertical_alignment="center")
             badge.metric(label, value)
             why.markdown(plain(short))
+    weak = ", ".join(f"{label} (%{score:.0f})" for label, score in tactic.weak_spots) or "Belirgin zayıf bölge yok."
+    st.info(f"**Neden bu taktik?** {plain(tactic.rationale)}\n\n**Zayıf bölgeler:** {plain(weak)}")
     with st.expander("Detaylar"):
         cols = st.columns(5)
         cols[0].metric("Toplam uyum", f"%{tactic.score:.0f}")
@@ -168,7 +170,6 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
         cols[4].metric("Kadro derinliği", f"{tactic.depth_bonus:+.1f} puan",
                        help="Topa sahipkenki dizilişin kullandığı mevkilerde ilk 11 seviyesinde kaç oyuncun olduğuna göre eklenen "
                             "ya da düşülen puan. Toplam uyuma dahildir.")
-        st.markdown(f"**Neden bu taktik?** {plain(tactic.rationale)}")
         for label, value, english, _, reason in steps:
             st.markdown(f"**{label}: {plain(value)}** ({plain(english)})  \n{plain(reason)}")
 

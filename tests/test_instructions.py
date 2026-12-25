@@ -199,6 +199,7 @@ def test_app_shows_mentality_and_all_instructions():
     for label, keys in (("2. Diziliş - Topa Sahipken", IP_FORMATIONS), ("3. Diziliş - Top Rakipteyken", OOP_FORMATIONS)):
         names = {BY_KEY[key].name for key in keys}
         assert [m.value in names for m in app.metric if m.label == label] == [True, True]
+    assert len(app.info) == 2 and all("Zayıf bölgeler" in box.value and "eşleşme" not in box.value for box in app.info)
     shown = [m.value for m in app.markdown]
     for card in CARDS:
         assert sum(re.sub(r"\\(.)", r"\1", text) == f":small[:orange[**{card.name}**]]" for text in shown) == 2, card.name
