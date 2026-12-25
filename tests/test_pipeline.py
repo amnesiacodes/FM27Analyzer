@@ -109,6 +109,26 @@ def test_view_without_attributes_is_refused_but_readable():
     assert zone_depth(squad.df).set_index("Bölge").loc["Sağ bek", "Oyuncu"] == 12
 
 
+def test_real_turkish_fm27_headers():
+    """Türkçe FM27'nin Ctrl+F8 ile yazdığı 47 başlık; elle eklenen Güç en başta durur."""
+    titles = (
+        "Güç|Korner|Orta Yapma|Dripling|Bitiricilik|İlk Kontrol|Serbest Vuruş Kullanma|Kafa Vuruşu|Uzaktan Şut|Uzun Taç|"
+        "Markaj|Pas|Penaltı Kullanma|Top Kapma|Teknik|Agresiflik|Önsezi|Cesaret|Soğukkanlılık|Konsantrasyon|Karar Alma|"
+        "Kararlılık|Özel Yetenek|Liderlik|Topsuz Alan|Mevki Alma|İşbirliği|Vizyon|Çalışkanlık|Hızlanma|Çeviklik|Denge|"
+        "Hava Topu Erişimi|Vücut Zindeliği|Hız|Dayanıklılık|Hava Topları|Bölge Hakimiyeti|İletişim|Eksantriklik|"
+        "Elle Kontrol|Degaj|Birebir|Yumruklama|Refleksler|Ani Çıkış Eğilimi|Elle Oyun Başlatma"
+    ).split("|")
+    rows = "".join(f"<td>{1 + i % 20}</td>" for i in range(47))
+    html = "<table><tr><th>Oyuncu</th><th>Mevki</th>" + "".join(f"<th>{t}</th>" for t in titles)
+    parsed = parse_squad(html + f"</tr><tr><td>A B</td><td>KL</td>{rows}</tr></table>")
+    assert not parsed.missing_attributes and not parsed.unknown_headers
+    row = parsed.df.iloc[0]
+    assert [row[a] for a in ("strength", "corners", "positioning", "jumping", "aerial_reach", "throwing")] == [
+        1 + titles.index(t) % 20
+        for t in ("Güç", "Korner", "Mevki Alma", "Hava Topu Erişimi", "Hava Topları", "Elle Oyun Başlatma")
+    ]
+
+
 def test_config_is_consistent():
     for role in ROLES.values():
         assert set(role.duties) == set(role.fm27)
