@@ -18,8 +18,6 @@ IP_MARK, OOP_MARK = "▲", "▼"
 # Haritada yer açmak için uzun rol adlarının mevki kısmı kısaltılır: "Pres Yapan DOS" gibi.
 _SHORT = {
     "Defansif Orta Saha": "DOS", "Merkez Orta Saha": "OS", "Kanat Oyuncusu": "Kanat",
-    "Defensive Midfielder": "DM", "Central Midfielder": "CM", "Attacking Midfielder": "AM", "Wide Midfielder": "WM",
-    "Centre Forward": "CF", "Centre-Back": "CB", "Wing-Back": "WB", "Goalkeeper": "GK",
 }
 
 

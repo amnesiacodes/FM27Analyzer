@@ -10,7 +10,7 @@ import streamlit as st
 from src.analyzer import rate_players, team_profile, zone_depth
 from src.exports import latest_export
 from src.parser import MissingAttributesError, ParsedSquad, SquadParseError, parse_squad
-from src.roles_config import POSITION_LABELS, ROLES, TURKISH
+from src.roles_config import POSITION_LABELS, ROLES
 from src.tactic_engine import IN_POSSESSION, OUT_OF_POSSESSION, TRANSITION, Tactic, choose_tactics
 from src.visualizer import draw_tactic
 
@@ -150,8 +150,6 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
             st.caption("* Doğal mevkisi dışında oynuyor; puanı buna göre düşürüldü.")
         st.markdown("**Oyunda seçeceğin roller**")
         st.dataframe(roles_table(tactic), hide_index=True, width="stretch", height=422)
-        if any(r not in TURKISH for a in tactic.lineup for r in (a.ip_role, a.oop_role)):
-            st.caption("İngilizce görünen rollerin oyundaki Türkçe adı henüz doğrulanmadı.")
         with st.expander("Yedekler"):
             st.dataframe(
                 pd.DataFrame([{"Mevki": a.position_label, "Oyuncu": a.player, "Rol": ROLES[a.ip_role].label, "Uyum": a.score}

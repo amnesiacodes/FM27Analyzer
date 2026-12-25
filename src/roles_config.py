@@ -82,8 +82,7 @@ class Role:
 
     @property
     def label(self) -> str:
-        """Oyundaki Türkçe ad; doğrulanmadıysa İngilizcesi."""
-        return TURKISH.get(self.name, self.name)
+        return TURKISH[self.name]
 
     def weights(self, phase: str) -> dict[str, float]:
         support = _SUPPORT[self.group][0 if phase == IP else 1].split()
@@ -95,9 +94,8 @@ def ip_share(position: str) -> float:
     return _SUPPORT[ROLE_GROUP[position]][2]
 
 
-# Türkçe FM'deki yerleşik adlar. Sözlük çevirisi yapılmaz: listede olmayan rolün Türkçe adı
-# doğrulanamamıştır ve İngilizce gösterilir. Kaynaklar: footballmanager.com/tr yazıları (FM26/FM27),
-# FM'in eski Türkçe sürümlerinden beri kullanılan adlar ve proje sahibinin verdiği karşılıklar.
+# Türkçe FM'deki yerleşik adlar, sözlük çevirisi değil. Kaynaklar: footballmanager.com/tr yazıları,
+# FM'in eski Türkçe sürümleri ve proje sahibinin verdiği karşılıklar.
 TURKISH: dict[str, str] = {
     "Goalkeeper": "Kaleci",
     "Ball-Playing Goalkeeper": "Pasör Kaleci",
@@ -136,6 +134,37 @@ TURKISH: dict[str, str] = {
     "Deep-Lying Forward": "Yardımcı Forvet",
     "False Nine": "Sahte Forvet",
     "Channel Forward": "Kanal Forvet",
+    "Line-Holding Keeper": "Çizgi Kalecisi",
+    "Advanced Centre-Back": "Öne Çıkan Stoper",
+    "Wide Centre-Back": "Kenar Stoperi",
+    "Stopping Centre-Back": "Kesici Stoper",
+    "Covering Centre-Back": "Sigorta Stoper",
+    "Inside Full-Back": "İç Bek",
+    "Holding Wing-Back": "Tutucu Kanat Bek",
+    "Pressing Wing-Back": "Önde Basan Kanat Bek",
+    "Dropping Defensive Midfielder": "Derine İnen Ön Libero",
+    "Wide-Covering Defensive Midfielder": "Kenar Kapatıcı Ön Libero",
+    "Box-to-Box Playmaker": "İki Yönlü Oyun Kurucu",
+    "Pressing Central Midfielder": "Baskıcı Merkez Orta Saha",
+    "Screening Central Midfielder": "Perdeleyici Merkez Orta Saha",
+    "Tracking Wide Midfielder": "Takipçi Kenar Orta Saha",
+    "Wide Outlet Midfielder": "Kenar Geçiş Oyuncusu",
+    "Advanced Playmaker": "Ofansif Oyun Kurucu",
+    "Free Role": "Serbest Rol",
+    "Tracking Attacking Midfielder": "Takipçi Ofansif Orta Saha",
+    "Central Outlet Attacking Midfielder": "Merkez Geçiş Oyun Kurucusu",
+    "Splitting Outlet Attacking Midfielder": "Savunma Arkası Çıkış Oyuncusu",
+    "Inside Winger": "Ters Ayaklı Kanat",
+    "Half-Space Winger": "İç Koridor Kanadı",
+    "Wide Playmaker": "Kenar Oyun Kurucusu",
+    "Tracking Winger": "Takipçi Kanat",
+    "Inverting Outlet Winger": "İçe Kıvrılan Geçiş Kanadı",
+    "Centre Forward": "Santrafor",
+    "Second Striker": "İkinci Forvet",
+    "Half-Space Forward": "İç Koridor Forveti",
+    "Tracking Centre Forward": "Takipçi Santrafor",
+    "Central Outlet Centre Forward": "Merkez Geçiş Santraforu",
+    "Splitting Outlet Centre Forward": "Savunma Arasını Yaran Santrafor",
 }
 
 

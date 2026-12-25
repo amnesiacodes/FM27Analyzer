@@ -67,8 +67,8 @@ FM27'de görev (Savunma/Destek/Hücum) yok. Her oyuncu topa sahipken ve top raki
 68 rol, mevkileri ve üçer anahtar özelliği [Wonderkid Finder listesinden](https://wonderkidfinder.com/fm27/roles/)
 geliyor. Takım talimatı adları [FM26 talimat rehberinden](https://www.fmscout.com/a-fm26-team-instructions-guide.html).
 
-Rol adları Türkçe FM'deki yerleşik karşılıklarıyla yazılır (Sweeper Keeper: Libero Kaleci). Türkçesi
-doğrulanamayan roller İngilizce görünür; `src/roles_config.py` içindeki `TURKISH` sözlüğüne eklenebilir.
+Rol adları Türkçe FM'deki yerleşik karşılıklarıyla yazılır (Sweeper Keeper: Libero Kaleci). Adlar
+`src/roles_config.py` içindeki `TURKISH` sözlüğünden değiştirilebilir.
 
 ## Proje yapısı
 

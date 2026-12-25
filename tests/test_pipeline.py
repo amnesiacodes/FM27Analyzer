@@ -1,5 +1,6 @@
 import os
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,7 @@ from src.exports import latest_export
 from src.parser import ATTRIBUTES, MissingAttributesError, SquadParseError, parse_positions, parse_squad, to_attribute
 from src.roles_config import FORMATIONS, IP, OOP, ROLES, TURKISH, roles_for
 from src.tactic_engine import choose_tactics, evaluate
-from src.visualizer import draw_tactic
+from src.visualizer import draw_tactic, short_role
 
 ROOT = Path(__file__).parent.parent
 SAMPLE = ROOT / "data" / "sample_squad.html"
@@ -136,8 +137,8 @@ def test_roles_match_the_fm27_list():
     assert all(set(r.weights(p)) <= set(ATTRIBUTES) and len(r.key) == 3 for r in ROLES.values() for p in r.phases)
 
 
-def test_turkish_names_are_unique_and_known():
-    assert set(TURKISH) <= set(ROLES) and len(set(TURKISH.values())) == len(TURKISH)
+def test_every_role_has_a_unique_turkish_name():
+    assert set(TURKISH) == set(ROLES) and len(set(TURKISH.values())) == len(TURKISH)
     assert ROLES["Sweeper Keeper"].label == "Libero Kaleci"
 
 
@@ -198,7 +199,14 @@ def test_small_and_duplicate_squads(squad):
 @pytest.mark.parametrize("formation", FORMATIONS, ids=lambda f: f.shape)
 def test_labels_do_not_overlap(squad, formation):
     long_names = squad.assign(name=[f"Maximiliano Wojciechowski{i}" for i in range(len(squad))])
-    fig = draw_tactic(evaluate(formation, long_names, team_profile(squad)))
+    tactic = evaluate(formation, long_names, team_profile(squad))
+
+    def longest(options):
+        return max(options, key=lambda r: len(short_role(ROLES[r].label)))
+
+    # Her mevkide seçilebilecek en uzun rol adları aynı anda çıksa bile sığmalı.
+    lineup = [replace(a, ip_role=longest(a.slot.ip), oop_role=longest(a.slot.oop)) for a in tactic.lineup]
+    fig = draw_tactic(replace(tactic, lineup=lineup))
     canvas = FigureCanvasAgg(fig)
     canvas.draw()
     renderer = canvas.get_renderer()
