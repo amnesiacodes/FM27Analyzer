@@ -136,3 +136,5 @@ def test_plans_are_consistent(plans):
             for p in plan.lineup:
                 assert p.ip_role in roles_for(p.ip_slot.position, IP) and p.oop_role in roles_for(p.oop_slot.position, OOP)
                 assert not p.moves or p.player in plan.oop_reason
+            for short in (plan.system_short, plan.formation_short, plan.oop_short, plan.mentality.short):
+                assert short.endswith(".") and short.count(".") == 1 and len(short) <= 110, short  # planda tek kısa cümle

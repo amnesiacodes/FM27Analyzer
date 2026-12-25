@@ -1,6 +1,7 @@
 """FM27 Kadro ve Taktik Analizi: Streamlit arayüzü."""
 from __future__ import annotations
 
+import base64
 import io
 import re
 from pathlib import Path
@@ -14,7 +15,7 @@ from src.instructions_config import CARDS, IN_POSSESSION, OUT_OF_POSSESSION, Car
 from src.parser import MissingAttributesError, ParsedSquad, SquadParseError, parse_squad
 from src.roles_config import IP, OOP, POSITION_LABELS, ROLES
 from src.tactic_engine import Instruction, Tactic, choose_tactics
-from src.visualizer import draw_tactic
+from src.visualizer import ASPECT, draw_tactic, phase_svg
 
 SAMPLE = Path(__file__).parent / "data" / "sample_squad.html"
 EXPORT_STEPS = """
@@ -48,10 +49,21 @@ def analyse(raw: bytes, excluded: tuple[str, ...]):
 
 
 @st.cache_data(show_spinner=False, max_entries=16)
-def tactic_png(_tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...]) -> bytes:
-    buffer = io.BytesIO()
-    draw_tactic(_tactic, title).savefig(buffer, format="png", dpi=150, facecolor="#0E1512")
-    return buffer.getvalue()
+def tactic_maps(_tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...]) -> tuple[bytes, bytes, bytes]:
+    """(topa sahipken SVG, top rakipteyken SVG, indirilecek PNG)"""
+    png = io.BytesIO()
+    draw_tactic(_tactic, title).savefig(png, format="png", dpi=200, facecolor="#0E1512")
+    return phase_svg(_tactic, IP), phase_svg(_tactic, OOP), png.getvalue()
+
+
+def show_maps(maps: dict[str, bytes]) -> None:
+    """Haritaları pencereye sığdırır: yan yana durur, yüksekliği taşmaz, dar pencerede alt alta geçer."""
+    images = "".join(
+        f'<img alt="{label} saha haritası" src="data:image/svg+xml;base64,{base64.b64encode(svg).decode()}" '
+        f'style="width:min(560px, calc(50% - 6px), calc((100vh - 120px) * {ASPECT:.3f}));min-width:min(100%, 340px);height:auto">'
+        for label, svg in maps.items()
+    )
+    st.html(f'<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px">{images}</div>')
 
 
 def sidebar() -> bytes | None:
@@ -132,29 +144,36 @@ def lineup_table(tactic: Tactic) -> pd.DataFrame:
 
 def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...]) -> None:
     st.subheader(tactic.system.name)
-    st.caption("Oyundaki Yeni Taktik Oluştur ekranının üç adımı ve ardından seçeceğin zihniyet:")
+    st.caption("Oyundaki Yeni Taktik Oluştur ekranında sırayla bunları seç:")
+    steps = (
+        ("1. Oyun Sistemi", tactic.system.name, tactic.system.english, tactic.system_short,
+         f"{tactic.system.summary} {tactic.system_reason}"),
+        ("2. Diziliş - Topa Sahipken", tactic.formation.name, tactic.formation.english, tactic.formation_short,
+         tactic.formation_reason),
+        ("3. Diziliş - Top Rakipteyken", tactic.oop_formation.name, tactic.oop_formation.english, tactic.oop_short,
+         tactic.oop_reason),
+        ("Zihniyet", tactic.mentality.value, tactic.mentality.english, tactic.mentality.short, tactic.mentality.reason),
+    )
     with st.container(border=True):
-        for label, value, english, reason in (
-            ("1. Oyun Sistemi", tactic.system.name, tactic.system.english, f"{tactic.system.summary} {tactic.system_reason}"),
-            ("2. Diziliş - Topa Sahipken", tactic.formation.name, tactic.formation.english, tactic.formation_reason),
-            ("3. Diziliş - Top Rakipteyken", tactic.oop_formation.name, tactic.oop_formation.english, tactic.oop_reason),
-            ("Zihniyet", tactic.mentality.value, tactic.mentality.english, tactic.mentality.reason),
-        ):
+        for label, value, _, short, _ in steps:
             badge, why = st.columns([2, 3], vertical_alignment="center")
             badge.metric(label, value)
-            why.caption(f"Oyundaki İngilizce adı: {english}  \n{plain(reason)}")
-    cols = st.columns(5)
-    cols[0].metric("Toplam uyum", f"%{tactic.score:.0f}")
-    cols[1].metric("İlk 11", f"%{tactic.xi_score:.0f}")
-    cols[2].metric("Sisteme uygunluk", f"%{tactic.style_score:.0f}")
-    cols[3].metric("Yedek kalitesi", f"%{tactic.depth_score:.0f}")
-    cols[4].metric("Kadro derinliği", f"{tactic.depth_bonus:+.1f} puan",
-                   help="Topa sahipkenki dizilişin kullandığı mevkilerde ilk 11 seviyesinde kaç oyuncun olduğuna göre eklenen ya da "
-                        "düşülen puan. Toplam uyuma dahildir.")
-    st.info(f"**Neden bu taktik?** {plain(tactic.rationale)}")
+            why.markdown(plain(short))
+    with st.expander("Detaylar"):
+        cols = st.columns(5)
+        cols[0].metric("Toplam uyum", f"%{tactic.score:.0f}")
+        cols[1].metric("İlk 11", f"%{tactic.xi_score:.0f}")
+        cols[2].metric("Sisteme uygunluk", f"%{tactic.style_score:.0f}")
+        cols[3].metric("Yedek kalitesi", f"%{tactic.depth_score:.0f}")
+        cols[4].metric("Kadro derinliği", f"{tactic.depth_bonus:+.1f} puan",
+                       help="Topa sahipkenki dizilişin kullandığı mevkilerde ilk 11 seviyesinde kaç oyuncun olduğuna göre eklenen "
+                            "ya da düşülen puan. Toplam uyuma dahildir.")
+        st.markdown(f"**Neden bu taktik?** {plain(tactic.rationale)}")
+        for label, value, english, _, reason in steps:
+            st.markdown(f"**{label}: {plain(value)}** ({plain(english)})  \n{plain(reason)}")
 
-    png = tactic_png(tactic, title, raw, excluded)
-    st.image(png, width="stretch")
+    in_possession, out_of_possession, png = tactic_maps(tactic, title, raw, excluded)
+    show_maps({IN_POSSESSION: in_possession, OUT_OF_POSSESSION: out_of_possession})
     st.download_button("Haritayı PNG indir", png, f"{title}_{tactic.system.name}.png".replace(" ", "_"), "image/png",
                        key=f"png-{title}")
 

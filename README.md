@@ -131,7 +131,7 @@ ekleyebilirsin.
   yakınsa o tercih edilir.
 - **Oyun sistemi:** Sistemin dayandığı yönlerde kadro kendi seviyesinin üstündeyse o sistem puan kazanır. İlk 11'in
   kaldıramayacağı sistemler elenir. Örneğin Catenaccio yalnızca üç stoperli
-  dizilişlerde, Gegenpress yalnızca çalışkanlık ve dayanıklılık yeterliyse önerilir. Seçimin nedeni planda yazar.
+  dizilişlerde, Gegenpress yalnızca çalışkanlık ve dayanıklılık yeterliyse önerilir. Seçimin nedeni plandaki **Detaylar** bölümünde yazar.
 - **Zihniyet:** Oyun sisteminin varsayılan zihniyetinden başlar; ilk 11'in kalitesi ve hücum/savunma
   dengesi onu birer basamak oynatır. Rakibin gücünü bilmez, maça göre sen değiştirebilirsin.
 - **Talimatlar:** Oyun sisteminin talimatlarından başlar; sistemin özü olanlar sabit kalır, diğerleri

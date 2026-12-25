@@ -17,7 +17,8 @@ from src.roles_config import (
     BY_KEY, IP, IP_FORMATIONS, OOP, OOP_FORMATIONS, PLAY_STYLES, ROLE_GROUP, ROLES, TURKISH, role_menus, roles_for,
 )
 from src.tactic_engine import choose_tactics
-from src.visualizer import draw_tactic, short_role
+from src import visualizer
+from src.visualizer import draw_tactic, phase_svg, short_role
 
 from .squads import best_tactics
 
@@ -195,8 +196,12 @@ def test_small_and_duplicate_squads(squad):
     assert len(choose_tactics(exact)[0].lineup) == 11
 
 
-def test_labels_do_not_overlap(squad):
+@pytest.mark.parametrize("fonts,sizes", [(visualizer.FONTS, (visualizer.NAME_SIZE, visualizer.ROLE_SIZE)), (["DejaVu Sans"], (9.2, 8.2))])
+def test_labels_do_not_overlap(squad, monkeypatch, fonts, sizes):
     """Her dizilişte, seçilebilecek en uzun isim ve rol adları aynı anda çıksa bile etiketler sığmalı."""
+    monkeypatch.setattr(visualizer, "FONTS", fonts)
+    monkeypatch.setattr(visualizer, "NAME_SIZE", sizes[0])
+    monkeypatch.setattr(visualizer, "ROLE_SIZE", sizes[1])
     tactic = choose_tactics(squad)[0]
 
     def longest(formation, phase):
@@ -226,6 +231,14 @@ def _check_labels(fig):
             assert box.x0 >= area.x0 - 25 and box.x1 <= area.x1 + 25 and box.y0 >= 0
             assert not any(box.overlaps(o) for o in boxes[i + 1:])
             assert not any(box.overlaps(c) for j, c in enumerate(circles) if j != i)
+
+
+def test_screen_map_is_vector(squad):
+    """Ekrandaki harita her ekran ölçeğinde net kalsın diye SVG'dir; içinde gömülü resim yoktur."""
+    tactic = choose_tactics(squad)[0]
+    for phase in (IP, OOP):
+        svg = phase_svg(tactic, phase)
+        assert b"<svg" in svg and b"<image" not in svg and len(svg) < 500_000
 
 
 def test_app_opens_newest_export(tmp_path, monkeypatch):

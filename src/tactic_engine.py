@@ -86,16 +86,20 @@ class Instruction:
 class Mentality:
     value: str
     english: str
+    short: str  # tek cümlelik neden
     reason: str
 
 
 @dataclass(frozen=True)
 class Tactic:
     formation: Formation  # topa sahipken
+    formation_short: str  # planda görünen tek cümle; uzun gerekçe Detaylar'da
     formation_reason: str
     oop_formation: Formation  # top rakipteyken
+    oop_short: str
     oop_reason: str
     system: PlayStyle
+    system_short: str
     system_reason: str
     lineup: list[Assignment]
     bench: list[Assignment]
@@ -284,10 +288,13 @@ def build_tactic(board: Board, c: Candidate, profile: TeamProfile) -> Tactic:
     mentality = choose_mentality(c.system, profile, c.xi)
     return Tactic(
         formation=c.ip,
+        formation_short=_formation_short(c.ip, profile),
         formation_reason=_formation_reason(c, profile),
         oop_formation=c.oop,
+        oop_short=_oop_short(c, lineup),
         oop_reason=_oop_reason(c, lineup, profile),
         system=c.system,
+        system_short=_system_short(c.system, profile),
         system_reason=_system_reason(c.system, profile),
         lineup=lineup,
         bench=_assignments(board, c, _pick(c.matrix, c.chosen)),
@@ -365,9 +372,19 @@ def _playable(system: PlayStyle, profile: TeamProfile, formation: Formation, cho
     return True
 
 
-def _system_reason(system: PlayStyle, profile: TeamProfile) -> str:
+def _system_impact(system: PlayStyle, profile: TeamProfile) -> tuple[dict[str, float], list[str]]:
+    """(metrik -> sisteme katkısı, en çok katkı veren en fazla iki metrik)"""
     impact = {k: w * profile.relative[k] for k, w in system.needs.items() if k in profile.relative}
-    helps = [k for k in sorted(impact, key=impact.__getitem__, reverse=True) if impact[k] > 0][:2]
+    return impact, [k for k in sorted(impact, key=impact.__getitem__, reverse=True) if impact[k] > 0][:2]
+
+
+def _system_short(system: PlayStyle, profile: TeamProfile) -> str:
+    _, helps = _system_impact(system, profile)
+    return f"Kadronun öne çıkan yanı buna uygun: {METRICS[helps[0]].label}." if helps else "Kadrona en yakın sistem bu."
+
+
+def _system_reason(system: PlayStyle, profile: TeamProfile) -> str:
+    impact, helps = _system_impact(system, profile)
     hurts = min(impact, key=impact.__getitem__, default=None)
 
     def show(key: str) -> str:
@@ -399,6 +416,7 @@ def choose_mentality(system: PlayStyle, profile: TeamProfile, xi: float) -> Ment
     """Oyun sisteminin varsayılanından başlar; ilk 11'in kalitesi ve hücum/savunma dengesi birer basamak oynatır."""
     step = system.mentality
     reasons = [f"{system.name} sisteminin varsayılanı {_MENTALITIES[step][0]}"]
+    changes: list[str] = []
 
     def mean(*keys: str) -> float:
         values = [profile.relative[k] for k in keys if k in profile.relative]
@@ -407,18 +425,26 @@ def choose_mentality(system: PlayStyle, profile: TeamProfile, xi: float) -> Ment
     if xi >= STRONG_XI:
         step += 1
         reasons.append(f"ilk 11 kalitesi yüksek (%{xi:.0f})")
+        changes.append("ilk 11 kaliteli")
     elif xi < WEAK_XI:
         step -= 1
         reasons.append(f"ilk 11 kalitesi düşük (%{xi:.0f})")
+        changes.append("ilk 11 zayıf")
     lean = mean("finishing", "creativity") - mean("defending", "goalkeeping")
     if lean >= BALANCE_MARGIN:
         step += 1
         reasons.append("hücum savunmadan belirgin güçlü")
+        changes.append("hücum savunmadan güçlü")
     elif lean <= -BALANCE_MARGIN:
         step -= 1
         reasons.append("savunma hücumdan belirgin güçlü")
+        changes.append("savunma hücumdan güçlü")
     step = min(max(step, 0), len(_MENTALITIES) - 1)
-    return Mentality(*_MENTALITIES[step], "; ".join(reasons) + ".")
+    if step == system.mentality:
+        short = f"{system.name} için oyunun varsayılanı."
+    else:
+        short = f"Varsayılandan daha {'atak' if step > system.mentality else 'temkinli'}, çünkü {', '.join(changes)}."
+    return Mentality(*_MENTALITIES[step], short, "; ".join(reasons) + ".")
 
 
 def _mentality_step(mentality: Mentality) -> int:
@@ -710,6 +736,16 @@ def _depth_reason(formation: Formation, profile: TeamProfile) -> str:
             "oyun sistemiyle yine öne çıktı.")
 
 
+def _formation_short(formation: Formation, profile: TeamProfile) -> str:
+    effects = depth_effects(formation, profile)
+    group = max(effects, key=lambda g: abs(effects[g]))
+    if effects[group] < 0.5:
+        return "İlk 11'ine ve oyun sistemine uyuyor."
+    count = len(profile.starters[group])
+    have = f"{'yalnızca ' if count < DEPTH_GROUPS[group][1] else ''}{count} kaliteli {group} olduğu" if count else f"kaliteli {group} olmadığı"
+    return f"Kadroda {have} için {_SHAPE_WORDS[group][_uses(formation, group)]} diziliş."
+
+
 def _source(options: tuple[str, ...], key: str, system: PlayStyle) -> str:
     if key in options[:SUGGESTED]:
         return f"Oyunun {system.name} için önerdiği dizilişlerden."
@@ -718,6 +754,13 @@ def _source(options: tuple[str, ...], key: str, system: PlayStyle) -> str:
 
 def _formation_reason(c: Candidate, profile: TeamProfile) -> str:
     return f"Yerleşim: {c.ip.summary}. {_source(c.system.ip, c.ip.key, c.system)} {_depth_reason(c.ip, profile)}"
+
+
+def _oop_short(c: Candidate, lineup: list[Assignment]) -> str:
+    moves = sum(a.moves for a in lineup)
+    if c.ip is c.oop:
+        return "Aynı diziliş korunuyor, kimse yer değiştirmiyor."
+    return f"{_cover(c.oop)} oyuncu topun arkasında kalıyor" + (f", {moves} oyuncu yer değiştiriyor." if moves else ".")
 
 
 def _oop_reason(c: Candidate, lineup: list[Assignment], profile: TeamProfile) -> str:
