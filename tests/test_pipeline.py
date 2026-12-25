@@ -167,14 +167,14 @@ def test_two_distinct_plans(squad):
 
 
 @pytest.mark.parametrize("boost,expected", [
-    ("work_rate stamina teamwork pace acceleration", "4231"),
-    ("passing vision first_touch dribbling technique flair", "433"),
-    ("tackling marking positioning heading jumping strength concentration decisions", "5212"),
+    ("work_rate stamina teamwork pace acceleration", "Baskı"),
+    ("passing vision first_touch dribbling technique flair", "Pas"),
+    ("tackling marking positioning heading jumping strength concentration decisions", "Savunma"),
 ])
 def test_plan_follows_squad_strengths(squad, boost, expected):
     changed = squad.copy()
     changed[boost.split()] = (changed[boost.split()] + 3).clip(upper=20)
-    assert choose_tactics(changed)[0].formation.key == expected
+    assert choose_tactics(changed)[0].system.approach == expected
 
 
 def test_instructions_stay_coherent(squad):

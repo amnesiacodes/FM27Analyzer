@@ -135,15 +135,19 @@ def roles_table(tactic: Tactic) -> pd.DataFrame:
 
 def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...]) -> None:
     formation = tactic.formation
-    st.subheader(f"{formation.shape} {formation.title}")
+    st.subheader(f"{formation.shape} {tactic.system.name}")
     with st.container(border=True):
-        badge, why = st.columns([1, 2], vertical_alignment="center")
-        badge.metric("Zihniyet", tactic.mentality.value)
-        why.caption(f"Oyundaki adı: {tactic.mentality.english}  \n{plain(tactic.mentality.reason)}")
+        for label, value, english, reason in (
+            ("Oyun Sistemi", tactic.system.name, tactic.system.english, f"{tactic.system.summary} {tactic.system_reason}"),
+            ("Zihniyet", tactic.mentality.value, tactic.mentality.english, tactic.mentality.reason),
+        ):
+            badge, why = st.columns([2, 3], vertical_alignment="center")
+            badge.metric(label, value)
+            why.caption(f"Oyundaki İngilizce adı: {english}  \n{plain(reason)}")
     cols = st.columns(5)
     cols[0].metric("Toplam uyum", f"%{tactic.score:.0f}")
     cols[1].metric("İlk 11", f"%{tactic.xi_score:.0f}")
-    cols[2].metric("Tarza uygunluk", f"%{tactic.style_score:.0f}")
+    cols[2].metric("Sisteme uygunluk", f"%{tactic.style_score:.0f}")
     cols[3].metric("Yedek kalitesi", f"%{tactic.depth_score:.0f}")
     cols[4].metric("Kadro derinliği", f"{tactic.depth_bonus:+.1f} puan",
                    help="Bu dizilişin kullandığı mevkilerde ilk 11 seviyesinde kaç oyuncun olduğuna göre eklenen ya da "

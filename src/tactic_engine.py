@@ -9,11 +9,13 @@ from scipy.optimize import linear_sum_assignment
 
 from .analyzer import DEPTH_GROUPS, METRICS, TeamProfile, best_pair, team_profile
 from .parser import ATTRIBUTE_GROUPS
-from .roles_config import FORMATIONS, POSITION_LABELS, ROLES, Formation, Slot, familiarity
+from .roles_config import (
+    FORMATIONS, PLAY_STYLES, POSITION_LABELS, ROLES, Formation, PlayStyle, Slot, familiarity,
+)
 
-# Toplam uyum = ilk 11 kalitesi + kadronun tarza uygunluğu + yedek kalitesi
+# Toplam uyum = ilk 11 kalitesi + kadronun oyun sistemine uygunluğu + yedek kalitesi
 XI_WEIGHT, STYLE_WEIGHT, DEPTH_WEIGHT = 0.70, 0.20, 0.10
-# Takımın tarza uygun yönleri ortalamasının üstündeyse tarz puanı ilk 11 puanının üstüne çıkar.
+# Takımın sisteme uygun yönleri ortalamasının üstündeyse sistem puanı ilk 11 puanının üstüne çıkar.
 STYLE_GAIN = 2.0
 # Plan B için: farklı yaklaşımlı bir taktik en iyi adaya bu kadar yakınsa tercih edilir.
 CONTRAST_MARGIN = 2.0
@@ -58,6 +60,8 @@ class Mentality:
 @dataclass(frozen=True)
 class Tactic:
     formation: Formation
+    system: PlayStyle
+    system_reason: str
     lineup: list[Assignment]
     bench: list[Assignment]
     score: float
@@ -119,17 +123,19 @@ def evaluate(formation: Formation, squad: pd.DataFrame, profile: TeamProfile) ->
         return [Assignment(**{**a.__dict__, "player": players[a.player]["name"]}) for a in assignments]
 
     xi, depth = _average(lineup), _average(bench)
-    known = {k: w for k, w in formation.style.items() if k in profile.relative}
-    lean = sum(profile.relative[k] * w for k, w in known.items()) / sum(known.values()) if known else 0.0
+    starters = squad.iloc[[a.player for a in lineup]].reset_index(drop=True)
+    system = choose_system(formation, profile, lineup, starters)
+    lean = _lean(system, profile)
     style = min(max(xi + STYLE_GAIN * lean, 0.0), 100.0)
     score = XI_WEIGHT * xi + STYLE_WEIGHT * style + DEPTH_WEIGHT * depth
     effects = depth_effects(formation, profile)
     bonus = min(max(sum(effects.values()), -DEPTH_LIMIT), DEPTH_LIMIT)
-    starters = squad.iloc[[a.player for a in lineup]].reset_index(drop=True)
     lineup = named(lineup)
-    mentality = choose_mentality(formation, profile, xi)
+    mentality = choose_mentality(system, profile, xi)
     return Tactic(
         formation=formation,
+        system=system,
+        system_reason=_system_reason(system, profile),
         lineup=lineup,
         bench=named(bench),
         score=round(min(score + bonus, 100.0), 1),
@@ -138,8 +144,8 @@ def evaluate(formation: Formation, squad: pd.DataFrame, profile: TeamProfile) ->
         depth_score=round(depth, 1),
         depth_bonus=round(bonus, 1),
         mentality=mentality,
-        instructions=build_instructions(formation, lineup, starters, mentality),
-        rationale=_rationale(formation, lineup, profile, xi, effects),
+        instructions=build_instructions(system, lineup, starters, mentality),
+        rationale=_rationale(formation, lineup, profile, effects, xi),
     )
 
 
@@ -152,9 +158,79 @@ def choose_tactics(squad: pd.DataFrame, profile: TeamProfile | None = None) -> t
     plan_a, runner_up = ranked[0], ranked[1]
     contrast = [
         t for t in ranked[1:]
-        if t.formation.approach != plan_a.formation.approach and runner_up.score - t.score <= CONTRAST_MARGIN
+        if t.system.approach != plan_a.system.approach and runner_up.score - t.score <= CONTRAST_MARGIN
     ]
     return plan_a, (contrast[0] if contrast else runner_up)
+
+
+# --- Oyun sistemi ------------------------------------------------------------------
+def _lean(system: PlayStyle, profile: TeamProfile) -> float:
+    """Sistemin dayandığı metriklerde takım kendi seviyesinin ne kadar üstünde ya da altında.
+
+    Bölen, tek metriğe yüklenen sistemin uç değer yüzünden kendiliğinden öne geçmesini önler.
+    """
+    known = {k: w for k, w in system.needs.items() if k in profile.relative}
+    if not known:
+        return 0.0
+    spread = sum(w * w for w in known.values()) ** 0.5
+    return sum(profile.relative[k] * w for k, w in known.items()) / (LEAN_SCALE * spread)
+
+
+LEAN_SCALE = 1.6  # üç metriğe 3-2-1 ağırlık veren sistemde sonuç ağırlıklı ortalamaya eşittir
+
+
+def _playable(system: PlayStyle, profile: TeamProfile, lineup: list[Assignment], starters: pd.DataFrame) -> bool:
+    """İlk 11 sistemin özündeki talimatları kaldırıyor mu? Eksik veri engel sayılmaz."""
+    positions = [a.slot.position for a in lineup]
+    outfield = starters[[p != "GK" for p in positions]]
+
+    def at_least(limit: float, rows: pd.DataFrame, *attributes: str) -> bool:
+        mean = _attr_mean(rows, *attributes)
+        return mean is None or mean >= limit
+
+    level = _attr_mean(outfield, *_OUTFIELD_ATTRIBUTES) or 0.0
+    forwards = starters[[p == "ST" for p in positions]]
+    wide = starters[[p in _LEFT + _RIGHT for p in positions]]
+    rel = profile.relative
+    solid = (rel.get("defending", 0) + rel.get("goalkeeping", 0) - rel.get("finishing", 0) - rel.get("creativity", 0)) / 2
+    match system.english:
+        case "Control Possession":
+            return at_least(11.5, outfield, "passing", "first_touch")
+        case "Tiki-Taka" | "Vertical Tiki-Taka":
+            return at_least(12.5, outfield, "passing", "first_touch", "technique")
+        case "Gegenpress":
+            return at_least(12.5, outfield, "work_rate", "stamina")
+        case "Wing Play":
+            return at_least(level, wide, "crossing") and at_least(level + 0.5, forwards, "heading", "jumping")
+        case "Route One":
+            return at_least(level + 0.5, forwards, "heading", "jumping", "strength")
+        case "Catenaccio":
+            return solid >= 0
+        case "Park the Bus":
+            return solid >= BALANCE_MARGIN
+    return True
+
+
+def choose_system(formation: Formation, profile: TeamProfile, lineup: list[Assignment],
+                  starters: pd.DataFrame) -> PlayStyle:
+    """Dizilişle oynanabilen ve ilk 11'in kaldırdığı sistemlerden kadronun güçlü yönlerine en uygunu."""
+    options = [s for s in PLAY_STYLES if formation.key in s.shapes and _playable(s, profile, lineup, starters)]
+    return max(options, key=lambda s: _lean(s, profile) + s.shapes[formation.key])
+
+
+def _system_reason(system: PlayStyle, profile: TeamProfile) -> str:
+    impact = {k: w * profile.relative[k] for k, w in system.needs.items() if k in profile.relative}
+    helps = [k for k in sorted(impact, key=impact.__getitem__, reverse=True) if impact[k] > 0][:2]
+    hurts = min(impact, key=impact.__getitem__, default=None)
+
+    def show(key: str) -> str:
+        return f"{METRICS[key].label} ({profile.metrics[key]:.0f}/100)"
+
+    if helps:
+        text = f"Kadronda bu sisteme en çok katkı veren yön {' ve '.join(map(show, helps))}."
+    else:
+        text = "Kadronun belirgin güçlü yönü bu sistemde değil; bu dizilişle oynanabilen sistemler içinde en yakını bu."
+    return text + (f" Dikkat isteyen yön {show(hurts)}." if hurts and impact[hurts] < 0 else "")
 
 
 # --- Zihniyet ----------------------------------------------------------------------
@@ -168,15 +244,14 @@ _MENTALITIES = (
     ("Yüklen", "Very Attacking"),
 )
 _BALANCED = 3
-_START = {"Baskı": 4, "Hücum": 4, "Denge": 3, "Kontra": 3, "Savunma": 2}
 STRONG_XI, WEAK_XI = 72.0, 58.0  # ilk 11 rol uyumu
 BALANCE_MARGIN = 4.0  # hücum ve savunma metriklerinin farkı
 
 
-def choose_mentality(formation: Formation, profile: TeamProfile, xi: float) -> Mentality:
-    """Oyun tarzından başlar; ilk 11'in kalitesi ve hücum/savunma dengesi birer basamak oynatır."""
-    step = _START[formation.approach]
-    reasons = [f"{formation.title} tarzının çıkış noktası {_MENTALITIES[step][0]}"]
+def choose_mentality(system: PlayStyle, profile: TeamProfile, xi: float) -> Mentality:
+    """Oyun sisteminin varsayılanından başlar; ilk 11'in kalitesi ve hücum/savunma dengesi birer basamak oynatır."""
+    step = system.mentality
+    reasons = [f"{system.name} sisteminin varsayılanı {_MENTALITIES[step][0]}"]
 
     def mean(*keys: str) -> float:
         values = [profile.relative[k] for k in keys if k in profile.relative]
@@ -345,25 +420,6 @@ _FIELDS: dict[str, tuple[str, str, str, dict[str, tuple[str, str]]]] = {
     }),
 }
 
-# Tarzın şablonu. Burada yazmayan talimatlar "standard" (yoksa kadroya göre) başlar.
-_BASE = {
-    "4231": dict(passing="short", tempo="high", width="standard", build_up="short", lost="press", won="counter",
-                 gk="short", engage="high", line="high", press="more", offside="trap"),
-    "433": dict(passing="short", tempo="standard", width="wide", build_up="short", lost="press", won="standard",
-                gk="short", engage="high", line="high", press="balanced", offside="trap", patience="box"),
-    "442": dict(passing="direct", tempo="high", width="standard", build_up="direct", lost="regroup", won="counter",
-                gk="long", engage="mid", line="standard", press="balanced", offside="balanced"),
-    "352": dict(passing="balanced", tempo="standard", width="wide", build_up="mixed", lost="standard",
-                won="standard", gk="mixed", engage="mid", line="standard", press="balanced", offside="balanced"),
-    "5212": dict(passing="direct", tempo="standard", width="narrow", build_up="direct", lost="regroup",
-                 won="counter", gk="long", engage="low", line="low", press="less", offside="drop", tackle="ease"),
-    "442d": dict(passing="short", tempo="standard", width="narrow", build_up="short", lost="press", won="hold",
-                 gk="short", engage="mid", line="standard", press="balanced", offside="balanced", patience="box"),
-    "424": dict(passing="direct", tempo="high", width="wide", build_up="mixed", lost="standard", won="counter",
-                gk="mixed", engage="high", line="standard", press="balanced", offside="balanced"),
-    "532": dict(passing="direct", tempo="standard", width="standard", build_up="direct", lost="regroup",
-                won="counter", gk="long", engage="low", line="low", press="less", offside="drop"),
-}
 _LEFT, _RIGHT = ("DL", "WBL", "ML", "AML"), ("DR", "WBR", "MR", "AMR")
 _CENTRE = ("DM", "MC", "AMC")
 _WIDE_ATTACK = ("ML", "MR", "AML", "AMR")
@@ -378,17 +434,17 @@ def _attr_mean(rows: pd.DataFrame, *attributes: str) -> float | None:
     return None if pd.isna(mean) else float(mean)
 
 
-def build_instructions(formation: Formation, lineup: list[Assignment], starters: pd.DataFrame,
+def build_instructions(system: PlayStyle, lineup: list[Assignment], starters: pd.DataFrame,
                        mentality: Mentality) -> list[Instruction]:
-    """Şablondan başlar, ilk 11'e göre düzeltir, sonunda çelişen talimatları uyumlu hale getirir.
+    """Oyun sisteminin şablonundan başlar, özü dışındakileri ilk 11'e göre düzeltir, sonunda çelişenleri uyumlu yapar.
 
     `starters` lineup ile aynı sıradadır. "Takım seviyesi" ilk 11'in saha oyuncularının tüm özellik ortalamasıdır;
     yeni talimatlar ona göre kıyaslanır, böylece alt lig kadrosu her konuda "zayıf" sayılmaz.
     """
-    base = dict(_BASE[formation.key])
-    keeper_style = base.pop("gk")
-    chosen = {key: "standard" if "standard" in values else "balanced" for key, (*_, values) in _FIELDS.items()}
-    chosen |= {"set_piece": "no", "gk_press": "no"} | base | {"gk_target": keeper_style, "goal_kicks": keeper_style}
+    chosen = {
+        key: next(v for v in ("standard", "balanced", "mixed", "mid", "no") if v in values)
+        for key, (*_, values) in _FIELDS.items()
+    } | system.base
     reasons: dict[str, str] = {}
     positions = [a.slot.position for a in lineup]
 
@@ -396,7 +452,7 @@ def build_instructions(formation: Formation, lineup: list[Assignment], starters:
         return starters[[p in wanted for p in positions]]
 
     def change(key: str, value: str, reason: str) -> None:
-        if chosen[key] != value:
+        if chosen[key] != value and key not in system.core:
             chosen[key] = value
             reasons[key] = reason
 
@@ -428,7 +484,7 @@ def build_instructions(formation: Formation, lineup: list[Assignment], starters:
     # Topa sahipken: şut, dripling, serbestlik, pas karşılama
     if shooting := rate(group("MC", *_ATTACK), "long_shots"):
         why = f"Orta saha ve hücumun uzaktan şut ortalaması {shooting[0]:.1f}, takım seviyesi {level:.1f}."
-        if shooting[1] >= 0.8:
+        if shooting[1] >= 0.8 and not (chosen["patience"] == "box" and "patience" in system.core):
             change("shots", "more", why)
             change("patience", "standard", "Uzaktan şut teşvik edildiği için her atakta ceza sahasına girmek beklenmez.")
         elif shooting[1] <= -1.2:
@@ -443,7 +499,7 @@ def build_instructions(formation: Formation, lineup: list[Assignment], starters:
         why = f"Orta saha ve hücumun özel yetenek/vizyon/karar ortalaması {ideas[0]:.1f}, takım seviyesi {level:.1f}."
         if ideas[1] >= 1.0 and step >= _BALANCED:
             change("freedom", "more", why)
-        elif ideas[1] <= -0.3 or (step < _BALANCED and ideas[1] < 1.0):
+        elif ideas[1] <= -0.3 or (step < _BALANCED and ideas[1] < 1.0 and chosen["won"] != "counter"):
             change("freedom", "less", why if ideas[1] <= -0.3 else f"{mentality.value} zihniyet yerleşimi korumayı ister.")
     if speed := rate(attackers, "pace", "acceleration"):
         why = f"Hücumcuların hız ortalaması {speed[0]:.1f}, takım seviyesi {level:.1f}."
@@ -460,7 +516,9 @@ def build_instructions(formation: Formation, lineup: list[Assignment], starters:
     has_wings = any(p in _WIDE_ATTACK or p in ("WBL", "WBR") for p in positions)
     left, right, centre = quality(*_LEFT), quality(*_RIGHT), quality(*_CENTRE)
     why = f"Rol uyumu: sol kanat %{left:.0f}, merkez %{centre:.0f}, sağ kanat %{right:.0f}."
-    if not has_wings or centre - max(left, right) >= SIDE_MARGIN:
+    if chosen["patience"] == "early" and "patience" in system.core:
+        pass  # ortayla oynayan sistem oyunu merkeze daraltmaz
+    elif not has_wings or centre - max(left, right) >= SIDE_MARGIN:
         change("focus", "middle", why if has_wings else "Dizilişte kanat oyuncusu yok, sayı üstünlüğü merkezde.")
     elif min(left, right) - centre >= SIDE_MARGIN:
         change("focus", "flanks", why)
@@ -501,12 +559,10 @@ def build_instructions(formation: Formation, lineup: list[Assignment], starters:
     # Zihniyetin belirledikleri
     if step > _BALANCED:
         change("time", "less", f"{mentality.value} zihniyet skoru korumaya oynamaz.")
-    elif step < _BALANCED:
+    elif step < _BALANCED and chosen["won"] != "counter":
         change("time", "more", f"{mentality.value} zihniyet skoru korumaya öncelik verir.")
         if chosen["tempo"] == "high":
             change("tempo", "standard", f"{mentality.value} zihniyet yüksek tempoyla çelişir.")
-        elif chosen["passing"] == "short" and chosen["won"] != "counter":
-            change("tempo", "low", f"{mentality.value} zihniyette top kısa paslarla dolaştırılır.")
 
     # Top rakipteyken
     back_pace = _attr_mean(backs, "pace", "acceleration")
@@ -557,6 +613,8 @@ def build_instructions(formation: Formation, lineup: list[Assignment], starters:
     # Son uyum: birbiriyle çelişen talimat kalmasın
     if chosen["focus"] == "middle" and chosen["width"] == "wide":
         change("width", "standard", "Oyun merkeze yöneldiği için genişlik azaltıldı.")
+    if chosen["focus"] == "middle" and chosen["patience"] == "early":
+        change("patience", "standard", "Oyun merkeze yöneldiği için erken orta aranmaz.")
     if chosen["shots"] == "less" and chosen["patience"] == "standard" and chosen["passing"] == "short":
         change("patience", "box", "Uzaktan şut azaldığı için ceza sahasına pasla girilir.")
     if chosen["goal_kicks"] == "long":
@@ -591,7 +649,7 @@ def _depth_reason(formation: Formation, profile: TeamProfile, effects: dict[str,
     effect, count = effects[group], counts[group]
     if abs(effect) < 0.5:
         listed = ", ".join(f"{n} {g}" for g, n in counts.items())
-        return f"Kadro derinliği dengeli (ilk 11 seviyesinde {listed}); seçimi ilk 11 uyumu ve oyun tarzı belirledi."
+        return f"Kadro derinliği dengeli (ilk 11 seviyesinde {listed}); seçimi ilk 11 uyumu ve oyun sistemi belirledi."
     shape = f"{_SHAPE_WORDS[group][_uses(formation, group)]} {formation.shape}"
     few = count < DEPTH_GROUPS[group][1]
     if effect > 0:
@@ -599,25 +657,13 @@ def _depth_reason(formation: Formation, profile: TeamProfile, effects: dict[str,
         return f"Kadroda ilk 11 seviyesinde {have} için {shape} öne çıktı (+{effect:.1f} puan)."
     have = f"{'yalnızca ' if few else ''}{count} kaliteli {group} var" if count else f"{group} yok"
     return (f"Kadroda ilk 11 seviyesinde {have}; {shape} bu yüzden {-effect:.1f} puan kaybetti ama ilk 11 uyumu ve "
-            "oyun tarzıyla yine öne çıktı.")
+            "oyun sistemiyle yine öne çıktı.")
 
 
-def _rationale(formation: Formation, lineup: list[Assignment], profile: TeamProfile, xi: float,
-               effects: dict[str, float]) -> str:
-    impact = {k: w * profile.relative[k] for k, w in formation.style.items() if k in profile.relative}
-    helps = [k for k in sorted(impact, key=impact.__getitem__, reverse=True) if impact[k] > 0][:2]
-    hurts = min(impact, key=impact.__getitem__, default=None)
-
-    def show(key: str) -> str:
-        return f"{METRICS[key].label} ({profile.metrics[key]:.0f}/100)"
-
+def _rationale(formation: Formation, lineup: list[Assignment], profile: TeamProfile,
+               effects: dict[str, float], xi: float) -> str:
     best, worst = max(lineup, key=lambda a: a.score), min(lineup, key=lambda a: a.score)
     parts = [formation.summary, _depth_reason(formation, profile, effects)]
-    support = f"Kadronun bu tarza en çok katkı veren yönü {' ve '.join(map(show, helps))}" if helps else ""
-    risk = f"dikkat isteyen yönü {show(hurts)}" if hurts and impact[hurts] < 0 else ""
-    if support or risk:
-        text = "; ".join(filter(None, (support, risk if support else f"Bu tarzın kadroda {risk}")))
-        parts.append(text + ".")
     parts.append(
         f"İlk 11'in rol uyumu ortalama %{xi:.0f}; en iyi eşleşme {best.player} ({ROLES[best.ip_role].label}, %{best.score:.0f}), "
         f"en zayıf halka {worst.position_label} mevkisinde {worst.player} (%{worst.score:.0f})."

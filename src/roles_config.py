@@ -285,10 +285,7 @@ class Slot:
 class Formation:
     key: str
     shape: str
-    title: str
-    approach: str  # "Baskı", "Hücum", "Denge", "Kontra", "Savunma"
     summary: str
-    style: dict[str, float]  # tarzın dayandığı takım metrikleri ve önem katsayıları
     slots: tuple[Slot, ...] = field(repr=False)
 
 
@@ -304,9 +301,8 @@ _GOAL = "Centre Forward, Poacher, Channel Forward"
 
 FORMATIONS: tuple[Formation, ...] = (
     Formation(
-        "4231", "4-2-3-1", "Gegenpress", "Baskı",
-        "Topu kaybettiği yerde geri kazanan, yüksek tempolu önde baskı düzeni.",
-        {"work": 3, "pace": 2, "mentality": 1, "technique": 1},
+        "4231", "4-2-3-1",
+        "Tek forvetin arkasında üç ofansif oyuncu, önlerinde iki defansif orta saha olan diziliş.",
         (
             _s("GK", 50, 6, "Goalkeeper, Ball-Playing Goalkeeper", "Sweeper Keeper"),
             _s("DL", 11, 30, "Full-Back, Inside Full-Back", "Pressing Full-Back"),
@@ -323,9 +319,8 @@ FORMATIONS: tuple[Formation, ...] = (
         ),
     ),
     Formation(
-        "433", "4-3-3", "Geniş Kanat", "Hücum",
-        "Sahayı enine açıp kanat oyuncularını bire birde bırakan, topa sahip olan düzen.",
-        {"technique": 3, "pace": 2, "creativity": 2, "work": 1},
+        "433", "4-3-3",
+        "Üçlü orta sahanın önünde iki kanat ve tek forvetle sahayı enine açan diziliş.",
         (
             _s("GK", 50, 6, "Goalkeeper, Ball-Playing Goalkeeper", "Goalkeeper, Sweeper Keeper"),
             _s("DL", 11, 30, "Full-Back, Inside Full-Back", "Full-Back, Pressing Full-Back"),
@@ -343,9 +338,8 @@ FORMATIONS: tuple[Formation, ...] = (
         ),
     ),
     Formation(
-        "442", "4-4-2", "Direkt Kontra", "Kontra",
-        "İki kompakt dörtlü hatla karşılayıp topu hızla çift forvete taşıyan düzen.",
-        {"pace": 3, "aerial": 2, "finishing": 2, "work": 1},
+        "442", "4-4-2",
+        "İki dörtlü hat ve çift forvetten oluşan, iki yönde de dengeli diziliş.",
         (
             _s("GK", 50, 6, "Goalkeeper, No-Nonsense Goalkeeper", "Goalkeeper, Line-Holding Keeper"),
             _s("DL", 11, 30, "Full-Back", "Full-Back, Holding Full-Back"),
@@ -361,9 +355,8 @@ FORMATIONS: tuple[Formation, ...] = (
         ),
     ),
     Formation(
-        "352", "3-5-2", "Kanat Bek", "Denge",
-        "Genişliği kanat beklerle sağlayıp merkezde sayı üstünlüğü kuran dengeli düzen.",
-        {"work": 2, "technique": 2, "defending": 2, "finishing": 1},
+        "352", "3-5-2",
+        "Genişliği kanat beklerden alan, merkezde üç stoper ve üç orta sahayla sayı üstünlüğü kuran diziliş.",
         (
             _s("GK", 50, 6, "Goalkeeper, Ball-Playing Goalkeeper", "Goalkeeper, Sweeper Keeper"),
             _s("DC", 22, 24, "Centre-Back, Wide Centre-Back", _STOP),
@@ -382,9 +375,8 @@ FORMATIONS: tuple[Formation, ...] = (
         ),
     ),
     Formation(
-        "5212", "5-2-1-2", "Savunma", "Savunma",
-        "Beşli savunmayla ceza sahasını kapatıp ofansif orta saha ve çift forvetle çıkan düzen.",
-        {"defending": 3, "aerial": 2, "mentality": 2, "pace": 1},
+        "5212", "5-2-1-2",
+        "Beşli savunmanın önünde ofansif orta saha ve çift forvetle çıkan diziliş.",
         (
             _s("GK", 50, 6, "Goalkeeper, No-Nonsense Goalkeeper", "Goalkeeper, Line-Holding Keeper"),
             _s("DL", 9, 37, "Full-Back", "Holding Full-Back, Full-Back"),
@@ -401,9 +393,8 @@ FORMATIONS: tuple[Formation, ...] = (
         ),
     ),
     Formation(
-        "442d", "4-4-2 Dar Baklava", "Merkez Hakimiyeti", "Denge",
-        "Orta sahada dört oyuncuyla merkezi kalabalık tutan, genişliği beklerden alan çift forvetli düzen.",
-        {"technique": 3, "creativity": 2, "finishing": 2, "mentality": 1},
+        "442d", "4-4-2 Dar Baklava",
+        "Orta sahada dört oyuncuyla merkezi kalabalık tutan, genişliği beklerden alan çift forvetli diziliş.",
         (
             _s("GK", 50, 6, "Goalkeeper, Ball-Playing Goalkeeper", "Goalkeeper, Sweeper Keeper"),
             _s("DL", 11, 32, "Full-Back", "Full-Back, Pressing Full-Back"),
@@ -423,9 +414,8 @@ FORMATIONS: tuple[Formation, ...] = (
         ),
     ),
     Formation(
-        "424", "4-2-4", "Dörtlü Hücum", "Hücum",
-        "İki kanat ve iki forvetle rakip savunmayı bire birde bırakan, en ofansif düzen.",
-        {"pace": 3, "finishing": 3, "creativity": 2, "work": 1},
+        "424", "4-2-4",
+        "İki kanat ve iki forvetle rakip savunmayı bire birde bırakan, en ofansif diziliş.",
         (
             _s("GK", 50, 6, "Goalkeeper, Ball-Playing Goalkeeper", "Goalkeeper, Sweeper Keeper"),
             _s("DL", 11, 30, "Full-Back, Inside Full-Back", "Full-Back, Pressing Full-Back"),
@@ -443,9 +433,8 @@ FORMATIONS: tuple[Formation, ...] = (
         ),
     ),
     Formation(
-        "532", "5-3-2", "Derin Blok", "Kontra",
-        "Beşli savunmanın önüne üçlü merkez koyup topu kazanınca çift forvete çıkan düzen.",
-        {"defending": 3, "work": 2, "finishing": 2, "pace": 1},
+        "532", "5-3-2",
+        "Beşli savunmanın önünde üçlü merkez ve çift forvet bulunan diziliş.",
         (
             _s("GK", 50, 6, "Goalkeeper, No-Nonsense Goalkeeper", "Goalkeeper, Line-Holding Keeper"),
             _s("DL", 9, 37, "Full-Back", "Full-Back, Holding Full-Back"),
@@ -462,4 +451,76 @@ FORMATIONS: tuple[Formation, ...] = (
             _s("ST", 68, 85, _GOAL, "Splitting Outlet Centre Forward, Centre Forward"),
         ),
     ),
+)
+
+
+@dataclass(frozen=True)
+class PlayStyle:
+    """Oyunun "Bir Oyun Sistemi Seç" ekranındaki sistemlerden biri."""
+
+    name: str
+    english: str
+    summary: str
+    approach: str  # Plan B'nin farklı bir yaklaşım getirmesi için
+    mentality: int  # oyundaki varsayılan zihniyet: 0 Çok Savunmacı ... 6 Yüklen
+    needs: dict[str, float]  # sistemin dayandığı takım metrikleri ve önem katsayıları
+    shapes: dict[str, float]  # oynanabildiği dizilişler -> dizilişe yakışma payı
+    base: dict[str, str]  # talimat şablonu
+    core: frozenset[str]  # sistemi o sistem yapan talimatlar; kadro verisi bunları değiştirmez
+
+
+def _style(name: str, english: str, summary: str, approach: str, mentality: int, needs: dict[str, float],
+           shapes: dict[str, float], base: str, core: str) -> PlayStyle:
+    return PlayStyle(name, english, summary, approach, mentality, needs, shapes,
+                     dict(item.split("=") for item in base.split()), frozenset(core.split()))
+
+
+# Adlar ve açıklamalar oyundaki ekrandan. Varsayılan zihniyet ve talimatlar https://allthings.how/fm27-how-tactics-work/
+# sayfasındaki FM27 değerleridir; orada geçmeyenler, `needs` ve `shapes` bu projenin varsayımıdır.
+PLAY_STYLES: tuple[PlayStyle, ...] = (
+    _style("Topa Sahip Ol", "Control Possession", "Maçın kontrolünü eline alan, sabırlı hücum anlayışı.", "Pas", 4,
+           {"technique": 3, "mentality": 2, "defending": 1}, {"433": 1, "4231": 0, "352": 0.5, "442d": 0},
+           "passing=short tempo=low build_up=short patience=box won=hold lost=press gk_target=short goal_kicks=short "
+           "engage=mid line=high", "passing tempo build_up"),
+    _style("Gegenpress", "Gegenpress", "Yoğun ve agresif presle topu geri kazanıp hızlı ve baskın hücuma çıkan sistem.",
+           "Baskı", 3, {"work": 3, "pace": 2, "mentality": 1}, {"4231": 1, "433": 0.5, "442d": 0, "424": 0},
+           "tempo=high width=narrow build_up=short lost=press won=counter gk_target=short goal_kicks=short engage=high "
+           "line=high press=more offside=trap", "tempo lost won engage press"),
+    _style("Tiki-Taka", "Tiki-Taka", "Rakibe top göstermeyen, karmaşık pas bağlantılarına dayanan sistem.", "Pas", 4,
+           {"technique": 3, "creativity": 2, "mentality": 1}, {"433": 0.5, "4231": 0},
+           "passing=short build_up=short patience=box cross=low reception=feet gk_target=short goal_kicks=short "
+           "gk_speed=fast lost=press engage=high line=high", "passing build_up patience cross reception"),
+    _style("Dikey Tiki-Taka", "Vertical Tiki-Taka", "Topa sahip olmayı hedefleyen, dar alanda hücum eden sistem.", "Pas",
+           3, {"technique": 3, "creativity": 1, "work": 1, "finishing": 1}, {"442d": 1, "4231": 0, "433": 0, "352": 0},
+           "passing=short width=narrow build_up=short patience=box focus=middle reception=feet lost=press "
+           "gk_target=short goal_kicks=short engage=mid line=standard", "passing width build_up patience focus reception"),
+    _style("Kanat Oyunu", "Wing Play", "Oyuncuları geniş alana yayıp ceza sahasına bol orta açan sistem.", "Kanat", 3,
+           {"creativity": 3, "aerial": 2, "pace": 2}, {"424": 1, "442": 0.5, "433": 0.5, "352": 0.5, "4231": 0},
+           "passing=direct tempo=high width=wide patience=early focus=flanks gk_target=mixed goal_kicks=mixed "
+           "engage=mid", "passing width patience focus"),
+    _style("Uzun Top", "Route One", "Topu bir an önce hücum bölgesine gönderip rakibin presiyle uğraşmayan sistem.",
+           "Direkt", 3, {"aerial": 3, "finishing": 2, "defending": 1},
+           {"424": 0, "442": 0.5, "532": 0, "5212": 0.5},
+           "passing=direct build_up=direct patience=early set_piece=yes freedom=less gk_target=long goal_kicks=long "
+           "lost=regroup engage=mid", "passing build_up patience set_piece freedom gk_target goal_kicks"),
+    _style("Akıcı Kontra Atak", "Fluid Counter-Attack", "Rakibin baskısına direnip akıcı ve yaratıcı kontrataklara çıkan "
+           "sistem.", "Kontra", 2, {"pace": 3, "creativity": 2, "technique": 1},
+           {"433": 0.5, "4231": 0.5, "442d": 0, "352": 0, "5212": 0, "532": 0},
+           "passing=short tempo=high reception=space won=counter gk_target=short goal_kicks=short gk_speed=fast "
+           "freedom=more engage=mid line=low", "tempo reception won line"),
+    _style("Hızlı Kontra Atak", "Direct Counter-Attack", "Rakibin baskısına direnip direkt, dikine ve organize "
+           "kontrataklara çıkan sistem.", "Kontra", 2, {"pace": 3, "finishing": 2, "work": 1},
+           {"442": 1, "424": 0, "5212": 0.5, "532": 0.5, "352": 0},
+           "passing=direct tempo=high reception=space build_up=direct won=counter gk_target=mixed goal_kicks=mixed "
+           "gk_speed=fast lost=regroup engage=mid", "passing tempo reception build_up won"),
+    _style("Catenaccio", "Catenaccio", "Rakibin hücumdaki etkinliğini kısıtlayan, merkezde 3 savunmacıyla oynanan sistem.",
+           "Savunma", 1, {"defending": 3, "mentality": 2, "aerial": 1}, {"532": 1, "5212": 1, "352": 0},
+           "passing=direct tempo=low build_up=direct set_piece=yes freedom=less gk_target=mixed goal_kicks=mixed "
+           "gk_speed=slow lost=regroup engage=low line=low press=less offside=drop",
+           "passing tempo build_up set_piece freedom engage line press"),
+    _style("Kaleye Otobüs Çek", "Park the Bus", "Rakibin hücumdaki etkinliğini derinde ve organize savunmayla kısıtlayan "
+           "sistem.", "Savunma", 1, {"defending": 3, "goalkeeping": 2, "aerial": 1}, {"442": 0, "532": 0, "5212": 0},
+           "passing=direct reception=space build_up=direct patience=early set_piece=yes gk_target=long goal_kicks=long "
+           "lost=regroup engage=low line=low press=less offside=drop",
+           "passing reception build_up set_piece engage line press"),
 )

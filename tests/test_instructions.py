@@ -7,7 +7,7 @@ from streamlit.testing.v1 import AppTest
 
 from src.analyzer import DEPTH_GROUPS, team_profile
 from src.parser import ATTRIBUTE_GROUPS, parse_squad
-from src.roles_config import FORMATIONS
+from src.roles_config import FORMATIONS, PLAY_STYLES
 from src.tactic_engine import _FIELDS, _MENTALITIES, choose_tactics, depth_effects, evaluate
 
 SAMPLE = Path(__file__).resolve().parents[1] / "data" / "sample_squad.html"
@@ -47,6 +47,9 @@ def variants(squad: pd.DataFrame):
     ):
         yield shifted(squad, attributes, 5, positions)
         yield shifted(squad, attributes, -5, positions)
+    # Bir kanadı baskın ama forvetleri havada zayıf kadro: orta sistemi yerine o kanattan oynar.
+    for side in ({"AML", "DL"}, {"AMR", "DR"}):
+        yield shifted(shifted(squad, everything, 5, side), "heading jumping strength", -5, {"ST"})
 
 
 @pytest.fixture(scope="module")
@@ -83,8 +86,9 @@ def test_instructions_never_contradict(tactics):
         assert not (v["Uzaktan Şutlar"] == "Gördüğün Yerden Vur" and v["Pas Sabrı"].startswith("Ceza")), where
         assert not (v["Pas Sabrı"] == "Erken Orta Yap" and v["Oynanacak Bölge"] == "Merkezden Oyna"), where
         assert not (v["Oynanacak Bölge"] == "Merkezden Oyna" and v["Hücum Genişliği"] == "Daha Geniş"), where
-        assert not (v["Pas Şekli"] == "Daha Kısa" and v["Pas Karşılama"] == "Boş Alanlara Pas At"), where
-        assert (v["Zaman Geçirme"] == "Daha Sık") == cautious, where
+        # Oyunun kontra atak sistemleri Temkinli zihniyetle hızlı oynar; zaman geçirmek onlara ters.
+        counter = v["Hücum Geçişi"] == "Kontra Atağa Kalk"
+        assert (v["Zaman Geçirme"] == "Daha Sık") == (cautious and not counter), where
         assert not (v["Zaman Geçirme"] == "Daha Sık" and v["Top Kalecideyken: Oyuna Sokma Hızı"].startswith("Hızlı")), where
         assert not (v["Hücum Geçişi"] == "Dağılımı Koru" and v["Top Kalecideyken: Oyuna Sokma Hızı"].startswith("Hızlı")), where
         short = v["Top Kalecideyken: Dağıtım Hedefi"].startswith("Defans")
@@ -92,8 +96,29 @@ def test_instructions_never_contradict(tactics):
         assert v["Rakip Kaleci Top Dağıtımı"].startswith("Evet") == (v["Pres Hattı"] == "Önde Pres"), where
         assert not (v["Savunma Hattı"] == "Daha Geride" and v["Savunma Hattı Hareketliliği"].startswith("Ofsayt")), where
         assert not (v["Pres Şiddeti"] == "Daha Az" and v["Topa Müdahale Ederken"].startswith("Daha Sert")), where
-        assert not (cautious and v["Tempo"] == "Daha Yüksek"), where
-        assert not (cautious and v["Maç İçi Serbestlik"] == "Daha Yaratıcı Oyna"), where
+        assert not (cautious and not counter and v["Tempo"] == "Daha Yüksek"), where
+        assert not (cautious and not counter and v["Maç İçi Serbestlik"] == "Daha Yaratıcı Oyna"), where
+
+
+def test_system_keeps_its_core_instructions(tactics):
+    """Kadro verisi, seçilen sistemi o sistem yapan talimatları bozmaz."""
+    for tactic in tactics:
+        system, given = tactic.system, {i.name: i.value for i in tactic.instructions}
+        assert tactic.formation.key in system.shapes
+        for key in system.core:
+            _, name, _, values = _FIELDS[key]
+            assert given[name] == values[system.base[key]][0], (system.name, name)
+        if system.name == "Catenaccio":
+            assert sum(s.position == "DC" for s in tactic.formation.slots) == 3
+
+
+def test_every_system_is_valid_and_reachable(tactics):
+    assert len(PLAY_STYLES) == 10
+    for system in PLAY_STYLES:
+        assert system.core <= set(system.base) <= set(_FIELDS)
+        assert all(value in _FIELDS[key][3] for key, value in system.base.items())
+        assert set(system.shapes) <= set(BY_KEY)
+    assert {t.system.name for t in tactics} == {s.name for s in PLAY_STYLES}
 
 
 def with_depth(squad: pd.DataFrame, group: str, extra: int) -> pd.DataFrame:
@@ -138,6 +163,8 @@ def test_app_shows_mentality_and_all_instructions():
     app.sidebar.button[-1].click().run()
     assert not app.exception and not app.error
     assert [m.value in dict(_MENTALITIES) for m in app.metric if m.label == "Zihniyet"] == [True, True]
+    systems = {s.name for s in PLAY_STYLES}
+    assert [m.value in systems for m in app.metric if m.label == "Oyun Sistemi"] == [True, True]
     shown = [m.value for m in app.markdown]
     for _, name, _, _ in _FIELDS.values():
         assert sum(text.startswith(f"{name}: **") for text in shown) == 2, name

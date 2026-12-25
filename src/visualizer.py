@@ -82,7 +82,7 @@ def draw_tactic(tactic: Tactic, title: str = "") -> Figure:
     _pitch(ax)
     for assignment in tactic.lineup:
         _player(ax, assignment)
-    heading = f"{tactic.formation.shape}  {tactic.formation.title}"
+    heading = f"{tactic.formation.shape}  {tactic.system.name}"
     fig.text(0.05, 0.965, f"{title}: {heading}" if title else heading, color=INK, fontsize=16, fontweight="bold", va="center")
     fig.text(0.95, 0.965, f"Toplam uyum %{tactic.score:.0f}", color=INK_SOFT, fontsize=12, ha="right", va="center")
     fig.text(0.5, 0.012, f"{IP_MARK} Topa sahipken     {OOP_MARK} Top rakipteyken", color=INK_SOFT, fontsize=10, ha="center")
