@@ -10,7 +10,7 @@ import streamlit as st
 from src.analyzer import rate_players, team_profile, zone_depth
 from src.exports import latest_export
 from src.parser import MissingAttributesError, ParsedSquad, SquadParseError, parse_squad
-from src.roles_config import POSITION_LABELS, ROLES, fm27_roles
+from src.roles_config import POSITION_LABELS, ROLES, TURKISH
 from src.tactic_engine import IN_POSSESSION, OUT_OF_POSSESSION, TRANSITION, Tactic, choose_tactics
 from src.visualizer import draw_tactic
 
@@ -91,20 +91,19 @@ def show_summary(squad: pd.DataFrame, rated: pd.DataFrame, profile) -> None:
     if profile.weak_zones:
         st.warning("Takviye isteyen bölgeler: " + "; ".join(profile.weak_zones))
 
-    left, right = st.columns([4, 3])
-    with left:
-        st.markdown("**En iyi oyuncular**")
+    players, zones = st.tabs(["En iyi oyuncular", "Bölge bölge durum"])
+    with players:
         top = rated.head(11)
         st.dataframe(
             pd.DataFrame({
                 "Oyuncu": top["name"], "Uyum": top["best_score"], **({"Yaş": top["age"]} if len(known_ages) else {}),
                 "Mevki": top["best_position"].map(POSITION_LABELS),
-                "En İyi Rol": [f"{ROLES[r].name} ({d})" for r, d in zip(top["best_role"], top["best_duty"])],
+                IN_POSSESSION: [ROLES[r].label for r in top["best_ip"]],
+                OUT_OF_POSSESSION: [ROLES[r].label for r in top["best_oop"]],
             }),
             hide_index=True, width="stretch", height=422, column_config={"Uyum": SCORE},
         )
-    with right:
-        st.markdown("**Bölge bölge durum**")
+    with zones:
         st.dataframe(profile.zones, hide_index=True, width="stretch",
                      column_config={"As Kalite": st.column_config.NumberColumn(format="%.0f")})
 
@@ -112,22 +111,17 @@ def show_summary(squad: pd.DataFrame, rated: pd.DataFrame, profile) -> None:
 def lineup_table(tactic: Tactic) -> pd.DataFrame:
     return pd.DataFrame(
         [
-            {
-                "Mevki": a.position_label, "Oyuncu": a.player if a.natural else f"{a.player} *",
-                "Uyum": a.score, "Rol (Görev)": f"{a.role} ({a.duty})",
-            }
+            {"Mevki": a.position_label, "Oyuncu": a.player if a.natural else f"{a.player} *", "Uyum": a.score}
             for a in tactic.lineup
         ]
     )
 
 
-def game_roles_table(tactic: Tactic) -> pd.DataFrame:
-    """Rol/görev ikililerinin FM27'deki ikili rol karşılıkları."""
+def roles_table(tactic: Tactic) -> pd.DataFrame:
     return pd.DataFrame(
         [
-            {"Oyuncu": a.player, "Topa Sahipken": in_possession, "Top Rakipteyken": out}
+            {"Oyuncu": a.player, IN_POSSESSION: ROLES[a.ip_role].label, OUT_OF_POSSESSION: ROLES[a.oop_role].label}
             for a in tactic.lineup
-            for in_possession, out in [fm27_roles(a.role_key, a.duty, a.slot.position)]
         ]
     )
 
@@ -154,12 +148,13 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
         st.dataframe(table, hide_index=True, width="stretch", height=422, column_config={"Uyum": SCORE})
         if not all(a.natural for a in tactic.lineup):
             st.caption("* Doğal mevkisi dışında oynuyor; puanı buna göre düşürüldü.")
-        st.markdown("**FM27'de seçeceğin roller**")
-        st.dataframe(game_roles_table(tactic), hide_index=True, width="stretch", height=422)
-        st.caption("FM26'dan beri oyunda görev seçimi yok; bunlar yukarıdaki rol ve görevin en yakın karşılıkları.")
+        st.markdown("**Oyunda seçeceğin roller**")
+        st.dataframe(roles_table(tactic), hide_index=True, width="stretch", height=422)
+        if any(r not in TURKISH for a in tactic.lineup for r in (a.ip_role, a.oop_role)):
+            st.caption("İngilizce görünen rollerin oyundaki Türkçe adı henüz doğrulanmadı.")
         with st.expander("Yedekler"):
             st.dataframe(
-                pd.DataFrame([{"Mevki": a.position_label, "Oyuncu": a.player, "Rol": a.role, "Uyum": a.score}
+                pd.DataFrame([{"Mevki": a.position_label, "Oyuncu": a.player, "Rol": ROLES[a.ip_role].label, "Uyum": a.score}
                               for a in tactic.bench]),
                 hide_index=True, width="stretch", column_config={"Uyum": SCORE},
             )

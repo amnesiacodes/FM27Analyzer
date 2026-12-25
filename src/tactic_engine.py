@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
-from .analyzer import METRICS, TeamProfile, role_score, team_profile
+from .analyzer import METRICS, TeamProfile, best_pair, team_profile
 from .roles_config import FORMATIONS, POSITION_LABELS, ROLES, Formation, Slot, familiarity
 
 # Toplam uyum = ilk 11 kalitesi + kadronun tarza uygunluğu + yedek kalitesi
@@ -24,14 +24,10 @@ IN_POSSESSION, TRANSITION, OUT_OF_POSSESSION = "Topa Sahipken", "Geçiş Oyunund
 class Assignment:
     slot: Slot
     player: str
-    role_key: str
-    duty: str
+    ip_role: str  # topa sahipken
+    oop_role: str  # top rakipteyken
     score: float
     natural: bool
-
-    @property
-    def role(self) -> str:
-        return ROLES[self.role_key].name
 
     @property
     def position_label(self) -> str:
@@ -63,18 +59,14 @@ class Tactic:
 # --- İlk 11 ------------------------------------------------------------------------
 def pick_lineup(players: list[dict], slots: tuple[Slot, ...]) -> list[Assignment]:
     """Toplam puanı en yüksek yapan dağılım. Bir oyuncu yalnızca bir mevkiye yazılır."""
-    options = [
-        [max(((role_score(p, r, d, s.position), r, d) for r, d in s.options), key=lambda o: o[0]) for p in players]
-        for s in slots
-    ]
-    matrix = np.array([[o[0] for o in row] for row in options])
+    options = [[best_pair(p, s.position, s.ip, s.oop) for p in players] for s in slots]
+    matrix = np.array([[pair.score for pair in row] for row in options])
     slot_idx, player_idx = linear_sum_assignment(matrix, maximize=True)
     result = []
     for i, j in zip(slot_idx, player_idx):
-        score, role_key, duty = options[i][j]
-        player, slot = players[j], slots[i]
+        pair, player, slot = options[i][j], players[j], slots[i]
         natural = familiarity(player["positions"], slot.position) == 1.0
-        result.append(Assignment(slot, player["name"], role_key, duty, score, natural))
+        result.append(Assignment(slot, player["name"], pair.ip, pair.oop, pair.score, natural))
     return result
 
 
@@ -312,7 +304,7 @@ def _rationale(formation: Formation, lineup: list[Assignment], profile: TeamProf
         text = "; ".join(filter(None, (support, risk if support else f"Bu tarzın kadroda {risk}")))
         parts.append(text + ".")
     parts.append(
-        f"İlk 11'in rol uyumu ortalama %{xi:.0f}; en iyi eşleşme {best.player} ({best.role}, %{best.score:.0f}), "
+        f"İlk 11'in rol uyumu ortalama %{xi:.0f}; en iyi eşleşme {best.player} ({ROLES[best.ip_role].label}, %{best.score:.0f}), "
         f"en zayıf halka {worst.position_label} mevkisinde {worst.player} (%{worst.score:.0f})."
     )
     return " ".join(parts)

@@ -5,6 +5,7 @@ from matplotlib.figure import Figure
 from matplotlib.offsetbox import AnnotationBbox, TextArea, VPacker
 from matplotlib.patches import Arc, Circle, Rectangle
 
+from .roles_config import ROLES
 from .tactic_engine import Assignment, Tactic
 
 BACKGROUND, TURF, TURF_ALT = "#0E1512", "#143527", "#163B2B"
@@ -13,6 +14,13 @@ INK, INK_SOFT, LABEL_BG = "#F3F8F5", "#B9CDC3", "#0B1A13"
 W, H = 68.0, 105.0  # metre
 RADIUS = 2.7
 MAX_NAME = 15
+IP_MARK, OOP_MARK = "▲", "▼"
+# Haritada yer açmak için uzun rol adlarının mevki kısmı kısaltılır: "Pres Yapan DOS" gibi.
+_SHORT = {
+    "Defansif Orta Saha": "DOS", "Merkez Orta Saha": "OS", "Kanat Oyuncusu": "Kanat",
+    "Defensive Midfielder": "DM", "Central Midfielder": "CM", "Attacking Midfielder": "AM", "Wide Midfielder": "WM",
+    "Centre Forward": "CF", "Centre-Back": "CB", "Wing-Back": "WB", "Goalkeeper": "GK",
+}
 
 
 def short_name(name: str) -> str:
@@ -23,6 +31,13 @@ def short_name(name: str) -> str:
     if len(parts) > 1:
         name = f"{parts[0][0]}. {parts[-1]}"
     return name if len(name) <= MAX_NAME else name[: MAX_NAME - 1] + "…"
+
+
+def short_role(name: str) -> str:
+    for long, short in _SHORT.items():
+        if name.endswith(" " + long):
+            return name.removesuffix(long) + short
+    return name
 
 
 def _pitch(ax) -> None:
@@ -50,8 +65,8 @@ def _player(ax, a: Assignment) -> None:
     ax.text(x, y - 0.1, f"%{a.score:.0f}", color=INK, fontsize=10.5, fontweight="bold", ha="center", va="center", zorder=5)
     lines = [
         TextArea(short_name(a.player), textprops={"color": INK, "fontsize": 10.5, "fontweight": "bold"}),
-        TextArea(a.role, textprops={"color": INK_SOFT, "fontsize": 9.5}),
-        TextArea(a.duty, textprops={"color": INK_SOFT, "fontsize": 9.5}),
+        TextArea(f"{IP_MARK} {short_role(ROLES[a.ip_role].label)}", textprops={"color": INK_SOFT, "fontsize": 9}),
+        TextArea(f"{OOP_MARK} {short_role(ROLES[a.oop_role].label)}", textprops={"color": INK_SOFT, "fontsize": 9}),
     ]
     label = AnnotationBbox(
         VPacker(children=lines, align="center", pad=0, sep=2.5), (x, y - RADIUS - 0.9), box_alignment=(0.5, 1),
@@ -72,4 +87,5 @@ def draw_tactic(tactic: Tactic, title: str = "") -> Figure:
     heading = f"{tactic.formation.shape}  {tactic.formation.title}"
     fig.text(0.05, 0.965, f"{title}: {heading}" if title else heading, color=INK, fontsize=16, fontweight="bold", va="center")
     fig.text(0.95, 0.965, f"Toplam uyum %{tactic.score:.0f}", color=INK_SOFT, fontsize=12, ha="right", va="center")
+    fig.text(0.5, 0.012, f"{IP_MARK} Topa sahipken     {OOP_MARK} Top rakipteyken", color=INK_SOFT, fontsize=10, ha="center")
     return fig

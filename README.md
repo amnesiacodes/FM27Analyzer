@@ -46,7 +46,8 @@ ekleyebilirsin.
 
 ## Puanlar nasıl hesaplanıyor?
 
-- **Rol uyumu (0-100):** Anahtar özellikler 3x, tercih edilenler 1.5x ağırlıkla ortalanır ve 20'ye bölünür.
+- **Rol uyumu (0-100):** Anahtar özellikler 3x, mevkinin destek özellikleri 1.5x ağırlıkla ortalanır ve 20'ye
+  bölünür. Oyuncunun puanı, topa sahipkenki ve top rakipteykenki rolünün mevkiye göre ağırlıklı ortalamasıdır.
   Doğal mevkisi dışında oynayan oyuncunun puanı düşer.
 - **`-` olan özellikler** 0 yazılır ve "bilinmiyor" sayılır. `12-15` gibi aralıkların ortası alınır.
 - **İlk 11:** Toplam uyumu en yüksek yapan dağılım seçilir. Bu yüzden bir oyuncu tek başına en iyi olduğu
@@ -60,14 +61,14 @@ ekleyebilirsin.
 Ağırlıklar ve eşikler bu projenin varsayımıdır; Sports Interactive resmi katsayı yayımlamaz. Hepsi
 `src/roles_config.py`, `src/analyzer.py` ve `src/tactic_engine.py` içinde değiştirilebilir.
 
-## Görevler ve FM27
+## Roller
 
-Savunma/Destek/Hücum görevleri FM26 ile oyundan kalktı
-([resmi duyuru](https://www.footballmanager.com/tr/fm26/features/topa-sahipken-top-rakipteyken-fm26nin-yeni-taktiksel-evrimi)).
-Oyuncular artık topa sahipken ve top rakipteyken için ayrı rol alıyor. Uygulama rol ve görevi gösterir,
-yanına da oyunda seçeceğin en yakın iki rolü yazar. Rol adları [FM27 rol listesinden](https://footballgpt.co/fm/fm27/tactics),
-talimat adları [FM26 talimat rehberinden](https://www.fmscout.com/a-fm26-team-instructions-guide.html) alındı.
-Eşleştirmenin kendisi resmi değildir.
+FM27'de görev (Savunma/Destek/Hücum) yok. Her oyuncu topa sahipken ve top rakipteyken için ayrı rol alıyor.
+68 rol, mevkileri ve üçer anahtar özelliği [Wonderkid Finder listesinden](https://wonderkidfinder.com/fm27/roles/)
+geliyor. Takım talimatı adları [FM26 talimat rehberinden](https://www.fmscout.com/a-fm26-team-instructions-guide.html).
+
+Rol adları Türkçe FM'deki yerleşik karşılıklarıyla yazılır (Sweeper Keeper: Libero Kaleci). Türkçesi
+doğrulanamayan roller İngilizce görünür; `src/roles_config.py` içindeki `TURKISH` sözlüğüne eklenebilir.
 
 ## Proje yapısı
 

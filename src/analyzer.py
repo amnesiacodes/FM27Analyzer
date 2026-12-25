@@ -1,12 +1,12 @@
 """Oyuncu rol puanları ve takım profili."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 import pandas as pd
 
-from .roles_config import POSITION_LABELS, POSITION_ROLES, ROLES, familiarity
+from .roles_config import IP, OOP, POSITION_LABELS, ROLES, familiarity, ip_share, roles_for
 
 MIN_COVERAGE = 0.5  # rol ağırlığının en az yarısı biliniyorsa puan verilir
 FOOT_PENALTY = 0.95
@@ -69,17 +69,37 @@ class TeamProfile:
     weak_zones: list[str]
 
 
-def role_score(player: Mapping, role_key: str, duty: str, position: str | None = None) -> float:
-    """0-100 uygunluk: ağırlıklı özellik ortalaması / 20. `position` verilirse mevki aşinalığı da katılır."""
-    role = ROLES[role_key]
-    weights = role.weights(duty)
+@dataclass(frozen=True)
+class RolePair:
+    """Bir oyuncunun bir mevkideki iki rolü ve puanı (0-100)."""
+
+    position: str
+    ip: str
+    oop: str
+    score: float
+
+
+def role_score(player: Mapping, role_name: str, phase: str, position: str) -> float:
+    """0-100 uygunluk: ağırlıklı özellik ortalaması / 20, mevki aşinalığı ve ayak ile çarpılmış."""
+    role = ROLES[role_name]
+    weights = role.weights(phase)
     known = {a: w for a, w in weights.items() if player[a] > 0}
     if sum(known.values()) < MIN_COVERAGE * sum(weights.values()):
         return 0.0
     score = sum(player[a] * w for a, w in known.items()) / sum(known.values()) * 5
-    if position:
-        score *= familiarity(player["positions"], position) * _foot_factor(player.get("foot", ""), role.foot, position)
-    return round(min(score, 100.0), 1)
+    score *= familiarity(player["positions"], position) * _foot_factor(player.get("foot", ""), role.foot, position)
+    return min(score, 100.0)
+
+
+def best_pair(player: Mapping, position: str, ip: Iterable[str] = (), oop: Iterable[str] = ()) -> RolePair:
+    """Verilen (yoksa mevkideki tüm) roller içinden her faz için en iyi rolü seçer."""
+    scored = [
+        max((role_score(player, r, phase, position), r) for r in (options or roles_for(position, phase)))
+        for phase, options in ((IP, ip), (OOP, oop))
+    ]
+    share = ip_share(position)
+    total = share * scored[0][0] + (1 - share) * scored[1][0]
+    return RolePair(position, scored[0][1], scored[1][1], round(total, 1))
 
 
 def _foot_factor(foot: str, preference: str, position: str) -> float:
@@ -89,23 +109,16 @@ def _foot_factor(foot: str, preference: str, position: str) -> float:
     return 1.0 if same_side == (preference == "same") else FOOT_PENALTY
 
 
-def best_role(player: Mapping) -> tuple[str, str, str, float]:
-    """Doğal mevkilerindeki en yüksek puanlı (mevki, rol, görev, puan)."""
-    options = [
-        (position, role_key, duty, role_score(player, role_key, duty, position))
-        for position in player["positions"]
-        for role_key in POSITION_ROLES[position]
-        for duty in ROLES[role_key].duties
-    ]
-    return max(options, key=lambda o: o[3])
+def best_role(player: Mapping) -> RolePair:
+    """Doğal mevkileri içinde en yüksek puan aldığı mevki ve rol ikilisi."""
+    return max((best_pair(player, position) for position in player["positions"]), key=lambda pair: pair.score)
 
 
 def rate_players(squad: pd.DataFrame) -> pd.DataFrame:
-    """Kadroya en iyi mevki/rol/görev/puan sütunlarını ekler ve puana göre sıralar."""
+    """Kadroya en iyi mevki/rol/puan sütunlarını ekler ve puana göre sıralar."""
     rated = squad.copy()
-    rated[["best_position", "best_role", "best_duty", "best_score"]] = [
-        best_role(p) for p in squad.to_dict("records")
-    ]
+    pairs = [best_role(p) for p in squad.to_dict("records")]
+    rated[["best_position", "best_ip", "best_oop", "best_score"]] = [(p.position, p.ip, p.oop, p.score) for p in pairs]
     return rated.sort_values("best_score", ascending=False, kind="stable").reset_index(drop=True)
 
 
@@ -135,12 +148,7 @@ def _zone_table(rated: pd.DataFrame) -> pd.DataFrame:
     for zone, (positions, starters, wanted) in ZONES.items():
         scores = sorted(
             (
-                max(
-                    role_score(p, r, d, pos)
-                    for pos in positions.intersection(p["positions"])
-                    for r in POSITION_ROLES[pos]
-                    for d in ROLES[r].duties
-                )
+                max(best_pair(p, pos).score for pos in positions.intersection(p["positions"]))
                 for p in players
                 if positions.intersection(p["positions"])
             ),

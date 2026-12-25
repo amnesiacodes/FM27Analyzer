@@ -8,10 +8,10 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from streamlit.testing.v1 import AppTest
 
 from src import parser
-from src.analyzer import role_score, team_profile, zone_depth
+from src.analyzer import best_pair, role_score, team_profile, zone_depth
 from src.exports import latest_export
 from src.parser import ATTRIBUTES, MissingAttributesError, SquadParseError, parse_positions, parse_squad, to_attribute
-from src.roles_config import FORMATIONS, POSITION_ROLES, ROLES, fm27_roles
+from src.roles_config import FORMATIONS, IP, OOP, ROLES, TURKISH, roles_for
 from src.tactic_engine import choose_tactics, evaluate
 from src.visualizer import draw_tactic
 
@@ -129,33 +129,31 @@ def test_real_turkish_fm27_headers():
     ]
 
 
-def test_config_is_consistent():
-    for role in ROLES.values():
-        assert set(role.duties) == set(role.fm27)
-        assert all(set(role.weights(d)) <= set(ATTRIBUTES) for d in role.duties)
-    assert all(r in ROLES for roles in POSITION_ROLES.values() for r in roles)
+def test_roles_match_the_fm27_list():
+    assert len(ROLES) == 68
+    count = lambda phase: sum(phase in r.phases for r in ROLES.values())  # noqa: E731
+    assert (count(IP), count(OOP)) == (42, 36)
+    assert all(set(r.weights(p)) <= set(ATTRIBUTES) and len(r.key) == 3 for r in ROLES.values() for p in r.phases)
+
+
+def test_turkish_names_are_unique_and_known():
+    assert set(TURKISH) <= set(ROLES) and len(set(TURKISH.values())) == len(TURKISH)
+    assert ROLES["Sweeper Keeper"].label == "Libero Kaleci"
+
+
+def test_slots_only_use_roles_selectable_there():
     for formation in FORMATIONS:
         assert len(formation.slots) == 11 and formation.slots[0].position == "GK"
-        assert all(d in ROLES[r].duties for s in formation.slots for r, d in s.options)
-
-
-def test_game_roles_exist_at_their_position():
-    """DM/MC/kenar orta saha rolleri oyunda yalnızca kendi mevkilerinde seçilebilir."""
-    group = {"DM": "Defensive Midfielder", "MC": "Central Midfielder", "ML": "Wide Midfielder", "MR": "Wide Midfielder"}
-    for formation in FORMATIONS:
         for slot in formation.slots:
-            for role, duty in slot.options:
-                out = fm27_roles(role, duty, slot.position)[1]
-                if slot.position in group:
-                    assert out.endswith(group[slot.position])
-                else:
-                    assert not out.endswith(tuple(group.values()))
+            assert set(slot.ip) <= set(roles_for(slot.position, IP)), (formation.shape, slot)
+            assert set(slot.oop) <= set(roles_for(slot.position, OOP)), (formation.shape, slot)
 
 
 def test_score_bounds():
     top = {**dict.fromkeys(ATTRIBUTES, 20), "positions": ["ST"], "foot": "R"}
-    assert role_score(top, "poacher", "Hücum", "ST") == 100
-    assert role_score({**top, **dict.fromkeys(ATTRIBUTES, 0)}, "poacher", "Hücum", "ST") == 0
+    assert role_score(top, "Poacher", IP, "ST") == 100
+    assert role_score({**top, **dict.fromkeys(ATTRIBUTES, 0)}, "Poacher", IP, "ST") == 0
+    assert best_pair(top, "ST").score == 100
 
 
 def test_two_distinct_plans(squad):
@@ -223,7 +221,7 @@ def test_app_opens_newest_export(tmp_path, monkeypatch):
     assert latest_export().name == "yeni.html"
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
     app.sidebar.button[0].click().run()
-    assert not app.exception and not app.error and len(app.tabs) == 2
+    assert not app.exception and not app.error and len(app.tabs) == 4
     assert "yeni.html" in app.sidebar.success[0].value
 
 
@@ -232,7 +230,7 @@ def test_app_runs_with_sample():
     assert not app.exception and app.info
     app.sidebar.button[0].click().run()
     assert not app.exception and not app.error
-    assert [t.label for t in app.tabs] == ["Plan A (Ana Taktik)", "Plan B (Alternatif Taktik)"]
+    assert [t.label for t in app.tabs][-2:] == ["Plan A (Ana Taktik)", "Plan B (Alternatif Taktik)"]
     app.multiselect[0].select("Can Özdemir").run()
     assert not app.exception and app.metric[0].value == "21"
     assert all("Can Özdemir" not in d.value.to_string() for d in app.dataframe)
