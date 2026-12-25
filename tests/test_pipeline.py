@@ -184,9 +184,9 @@ def test_instructions_stay_coherent(squad):
     profile = team_profile(weak)
     for formation in FORMATIONS:
         values = {i.name: i.value for i in evaluate(formation, weak, profile).instructions}
-        assert values["Savunma Hattı"] != "Daha Önde" and values["Hat Davranışı"] != "Ofsayt Taktiği"
+        assert values["Savunma Hattı"] != "Daha Önde" and values["Savunma Hattı Hareketliliği"] != "Ofsayt Taktiği / Öne Çık"
         assert values["Pres Hattı"] != "Önde Pres" and values["Pres Şiddeti"] != "Daha Sık"
-        assert values["Top Kaybedilince"] != "Karşı Pres"
+        assert values["Savunma Geçişi"] != "Karşı Pres"
 
 
 def test_small_and_duplicate_squads(squad):

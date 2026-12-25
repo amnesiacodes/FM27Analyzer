@@ -136,11 +136,18 @@ def roles_table(tactic: Tactic) -> pd.DataFrame:
 def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...]) -> None:
     formation = tactic.formation
     st.subheader(f"{formation.shape} {formation.title}")
-    cols = st.columns(4)
+    with st.container(border=True):
+        badge, why = st.columns([1, 2], vertical_alignment="center")
+        badge.metric("Zihniyet", tactic.mentality.value)
+        why.caption(f"Oyundaki adı: {tactic.mentality.english}  \n{plain(tactic.mentality.reason)}")
+    cols = st.columns(5)
     cols[0].metric("Toplam uyum", f"%{tactic.score:.0f}")
     cols[1].metric("İlk 11", f"%{tactic.xi_score:.0f}")
     cols[2].metric("Tarza uygunluk", f"%{tactic.style_score:.0f}")
     cols[3].metric("Yedek kalitesi", f"%{tactic.depth_score:.0f}")
+    cols[4].metric("Kadro derinliği", f"{tactic.depth_bonus:+.1f} puan",
+                   help="Bu dizilişin kullandığı mevkilerde ilk 11 seviyesinde kaç oyuncun olduğuna göre eklenen ya da "
+                        "düşülen puan. Toplam uyuma dahildir.")
     st.info(f"**Neden bu taktik?** {plain(tactic.rationale)}")
 
     left, right = st.columns(2)
@@ -169,8 +176,8 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
         with column.container(border=True, height="stretch"):
             st.markdown(f"**{phase}**")
             for item in (i for i in tactic.instructions if i.phase == phase):
-                st.markdown(f"{item.name}: **{item.value}**")
-                st.caption(item.english + (f"  \nKadroya göre ayarlandı: {plain(item.reason)}" if item.reason else ""))
+                notes = [item.english, plain(item.reason)] if item.reason else [item.english]
+                st.markdown("  \n".join([f"{item.name}: **{item.value}**", *(f":small[:gray[{n}]]" for n in notes)]))
 
 
 def show_without_attributes(message: str, parsed: ParsedSquad) -> None:

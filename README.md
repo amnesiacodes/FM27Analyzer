@@ -116,11 +116,17 @@ ekleyebilirsin.
 - **`-` olan özellikler** 0 yazılır ve "bilinmiyor" sayılır. `12-15` gibi aralıkların ortası alınır.
 - **İlk 11:** Toplam uyumu en yüksek yapan dağılım seçilir. Bu yüzden bir oyuncu tek başına en iyi olduğu
   mevki yerine takıma daha çok kazandırdığı mevkiye yazılabilir.
-- **Taktik puanı:** %70 ilk 11, %20 kadronun oyun tarzına uygunluğu, %10 yedek kalitesi.
+- **Taktik puanı:** %70 ilk 11, %20 kadronun oyun tarzına uygunluğu, %10 yedek kalitesi, artı kadro derinliği puanı.
+- **Kadro derinliği:** En iyi 11 oyuncunun ortalamasına 6 puandan yakın olan oyuncu "ilk 11 seviyesinde" sayılır.
+  Forvet, kanat/ofansif orta saha ve merkez orta sahada bu oyuncuların sayısı beklenenden fazlaysa o mevkiyi çok
+  kullanan dizilişler puan kazanır, az kullananlar kaybeder (en çok 4 puan). Örneğin 3-4 iyi forvet çift forvetli
+  dizilişleri öne çıkarır.
 - **Plan B:** Farklı dizilişler arasında ikinci en iyi seçenektir. Farklı yaklaşımlı bir taktik ona 2 puandan
   yakınsa o tercih edilir.
-- **Talimatlar:** Şablondan başlar, ilk 11 kaldırmıyorsa değişir. Örneğin yavaş stoperlerle savunma hattı
-  öne çekilmez. Değişen talimatın altında nedeni yazar.
+- **Zihniyet:** Oyun tarzından başlar; ilk 11'in kalitesi ve hücum/savunma dengesi onu birer basamak oynatır.
+  Rakibin gücünü bilmez, maça göre sen değiştirebilirsin.
+- **Talimatlar:** Şablondan başlar, ilk 11'e göre değişir ve çelişenler uyumlu hale getirilir. Örneğin yavaş
+  stoperlerle savunma hattı öne çekilmez. Değişen talimatın altında nedeni yazar.
 
 Ağırlıklar ve eşikler bu projenin varsayımıdır; Sports Interactive resmi katsayı yayımlamaz. Hepsi
 `src/roles_config.py`, `src/analyzer.py` ve `src/tactic_engine.py` içinde değiştirilebilir.
@@ -129,7 +135,9 @@ Ağırlıklar ve eşikler bu projenin varsayımıdır; Sports Interactive resmi 
 
 FM27'de görev (Savunma/Destek/Hücum) yok. Her oyuncu topa sahipken ve top rakipteyken için ayrı rol alıyor.
 68 rol, mevkileri ve üçer anahtar özelliği [Wonderkid Finder listesinden](https://wonderkidfinder.com/fm27/roles/)
-geliyor. Takım talimatı adları [FM26 talimat rehberinden](https://www.fmscout.com/a-fm26-team-instructions-guide.html).
+geliyor. Takım talimatlarının İngilizce adları ve seçenekleri
+[FM27 taktik rehberi](https://allthings.how/fm27-how-tactics-work/), [FootballGPT](https://footballgpt.co/fm/fm27/tactics)
+ve [FM26 talimat rehberi](https://www.fmscout.com/a-fm26-team-instructions-guide.html) ile karşılaştırıldı.
 
 Rol adları Türkçe FM'deki yerleşik karşılıklarıyla yazılır (Sweeper Keeper: Libero Kaleci). Adlar
 `src/roles_config.py` içindeki `TURKISH` sözlüğünden değiştirilebilir.

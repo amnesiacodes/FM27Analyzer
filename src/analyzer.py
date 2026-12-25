@@ -56,6 +56,13 @@ ZONES: dict[str, tuple[set[str], int, int]] = {
     "Sol kanat": ({"AML", "ML"}, 1, 2),
     "Santrafor": ({"ST"}, 1, 3),
 }
+# Dizilişi belirleyen oyuncu grupları -> (mevkiler, dengeli bir kadroda beklenen ilk 11 seviyesinde oyuncu sayısı)
+DEPTH_GROUPS: dict[str, tuple[frozenset[str], int]] = {
+    "forvet": (frozenset({"ST"}), 2),
+    "kanat/ofansif orta saha": (frozenset({"AML", "AMR", "AMC", "ML", "MR"}), 3),
+    "merkez orta saha": (frozenset({"DM", "MC"}), 4),
+}
+STARTER_MARGIN = 6  # en iyi 11 oyuncunun ortalamasına bu kadar yakın olan "ilk 11 seviyesinde" sayılır
 WEAK_ZONE_MARGIN = 4  # bölge puanı takım ortalamasının bu kadar altındaysa "kalite düşük"
 
 
@@ -67,6 +74,7 @@ class TeamProfile:
     weaknesses: list[tuple[str, float, float]]
     zones: pd.DataFrame
     weak_zones: list[str]
+    starters: dict[str, list[str]]  # grup -> o grupta ilk 11 seviyesinde oynayabilen oyuncular, iyiden kötüye
 
 
 @dataclass(frozen=True)
@@ -172,6 +180,21 @@ def _zone_table(rated: pd.DataFrame) -> pd.DataFrame:
     return table
 
 
+def starter_depth(rated: pd.DataFrame) -> dict[str, list[str]]:
+    """Her grupta, kendi doğal mevkisinde ilk 11 seviyesinde oynayabilen oyuncular."""
+    needed = rated["best_score"].head(11).mean() - STARTER_MARGIN
+    players = rated.to_dict("records")
+    result = {}
+    for group, (positions, _) in DEPTH_GROUPS.items():
+        scored = [
+            (max(best_pair(p, position).score for position in positions.intersection(p["positions"])), p["name"])
+            for p in players
+            if positions.intersection(p["positions"])
+        ]
+        result[group] = [name for score, name in sorted(scored, key=lambda x: -x[0]) if score >= needed]
+    return result
+
+
 def team_profile(squad: pd.DataFrame) -> TeamProfile:
     rated = rate_players(squad)
     core = rated.head(CORE_SIZE)
@@ -188,4 +211,5 @@ def team_profile(squad: pd.DataFrame) -> TeamProfile:
         weaknesses=[(METRICS[k].label, metrics[k], relative[k]) for k in bottom],
         zones=zones,
         weak_zones=[f"{r['Bölge']} ({r['Durum']})" for _, r in zones.iterrows() if r["Durum"] != "yeterli"],
+        starters=starter_depth(rated),
     )
