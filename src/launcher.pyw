@@ -40,16 +40,6 @@ from streamlit.web.cli import main
 sys.argv = ["streamlit", "run", "app.py", "--server.headless", "true", "--server.port", sys.argv[1]]
 main()
 """
-SHORTCUT = """
-$ErrorActionPreference = 'Stop'
-$file = Join-Path ([Environment]::GetFolderPath('Desktop')) ($env:FM_NAME + '.lnk')
-$link = (New-Object -ComObject WScript.Shell).CreateShortcut($file)
-$link.TargetPath = $env:FM_TARGET
-$link.Arguments = '"' + $env:FM_SCRIPT + '"'
-$link.WorkingDirectory = $env:FM_ROOT
-$link.IconLocation = $env:FM_ICON
-$link.Save()
-"""
 
 
 class LaunchError(Exception):
@@ -200,15 +190,45 @@ class Launcher:
 
 
 def create_shortcut() -> bool:
-    env = {**os.environ, "FM_NAME": SHORTCUT_NAME, "FM_TARGET": str(venv_python(windowed=True)),
-           "FM_SCRIPT": str(Path(__file__).resolve()), "FM_ROOT": str(ROOT), "FM_ICON": str(ICON)}
+    """Masaüstü kısayolunu Windows'un Unicode arayüzüyle (IShellLinkW) yazar; klasör adı her harfi içerebilir."""
+    import ctypes
+    from uuid import UUID
+
+    ole, shell = ctypes.OleDLL("ole32"), ctypes.OleDLL("shell32")
+    pointer, text = ctypes.c_void_p, ctypes.c_wchar_p
+
+    def guid(value: str):
+        return ctypes.create_string_buffer(UUID(value).bytes_le, 16)
+
+    def call(target, index: int, types: tuple, *args) -> None:
+        table = ctypes.cast(target, ctypes.POINTER(ctypes.POINTER(pointer))).contents
+        ctypes.WINFUNCTYPE(ctypes.HRESULT, pointer, *types)(table[index])(target, *args)
+
+    def release(target) -> None:
+        table = ctypes.cast(target, ctypes.POINTER(ctypes.POINTER(pointer))).contents
+        ctypes.WINFUNCTYPE(ctypes.c_ulong, pointer)(table[2])(target)
+
+    link, file = pointer(), pointer()
     try:
-        done = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", SHORTCUT], env=env,
-                              stdin=subprocess.DEVNULL, capture_output=True, timeout=60,
-                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except (OSError, subprocess.TimeoutExpired):
+        ole.CoInitialize(None)
+        desktop = ctypes.create_unicode_buffer(260)
+        shell.SHGetFolderPathW(None, 0x10, None, 0, desktop)
+        ole.CoCreateInstance(guid("00021401-0000-0000-c000-000000000046"), None, 1,
+                             guid("000214f9-0000-0000-c000-000000000046"), ctypes.byref(link))
+        call(link, 20, (text,), str(venv_python(windowed=True)))  # SetPath
+        call(link, 11, (text,), f'"{Path(__file__).resolve()}"')  # SetArguments
+        call(link, 9, (text,), str(ROOT))  # SetWorkingDirectory
+        call(link, 17, (text, ctypes.c_int), str(ICON), 0)  # SetIconLocation
+        call(link, 0, (pointer, pointer), ctypes.cast(guid("0000010b-0000-0000-c000-000000000046"), pointer),
+             ctypes.cast(ctypes.byref(file), pointer))  # QueryInterface(IPersistFile)
+        call(file, 6, (text, ctypes.c_int), str(Path(desktop.value) / f"{SHORTCUT_NAME}.lnk"), 1)  # Save
+        return True
+    except OSError:
         return False
-    return done.returncode == 0
+    finally:
+        for target in (file, link):
+            if target:
+                release(target)
 
 
 class Window:
