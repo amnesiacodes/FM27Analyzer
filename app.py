@@ -1,0 +1,187 @@
+"""FM27 Kadro ve Taktik Analizi: Streamlit arayüzü."""
+from __future__ import annotations
+
+import io
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+from src.analyzer import rate_players, team_profile
+from src.parser import SquadParseError, parse_squad
+from src.roles_config import POSITION_LABELS, ROLES, fm27_roles
+from src.tactic_engine import IN_POSSESSION, OUT_OF_POSSESSION, TRANSITION, Tactic, choose_tactics
+from src.visualizer import draw_tactic
+
+SAMPLE = Path(__file__).parent / "data" / "sample_squad.html"
+SCORE = st.column_config.NumberColumn("Uyum", format="%%%.0f", width="small")
+
+st.set_page_config(page_title="FM27 Kadro ve Taktik Analizi", page_icon="⚽", layout="wide")
+
+
+@st.cache_data(show_spinner="Kadro inceleniyor...", max_entries=8)
+def analyse(raw: bytes):
+    parsed = parse_squad(raw)
+    profile = team_profile(parsed.df)
+    return parsed, rate_players(parsed.df), profile, choose_tactics(parsed.df, profile)
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def tactic_png(_tactic: Tactic, title: str, raw: bytes) -> bytes:
+    buffer = io.BytesIO()
+    draw_tactic(_tactic, title).savefig(buffer, format="png", dpi=150, facecolor="#0E1512")
+    return buffer.getvalue()
+
+
+def sidebar() -> bytes | None:
+    with st.sidebar:
+        st.header("Kadro dosyası")
+        upload = st.file_uploader("FM HTML kadro dosyası", type=["html", "htm", "rtf"], key="upload")
+        if st.button("Örnek Kadroyla Test Et", width="stretch"):
+            st.session_state["sample_for"] = upload.file_id if upload else ""
+        st.caption(
+            "FM27'de yerleşik HTML dışa aktarma yok. FM24 düzeninde HTML veren topluluk "
+            "eklentisinin kurulumu README'de."
+        )
+    # Örnek butonu, yeni bir dosya yüklenene kadar geçerlidir.
+    sample_on = st.session_state.get("sample_for") == (upload.file_id if upload else "")
+    if sample_on:
+        return SAMPLE.read_bytes()
+    return upload.getvalue() if upload else None
+
+
+def show_summary(squad: pd.DataFrame, rated: pd.DataFrame, profile) -> None:
+    st.subheader("Kadro Özeti")
+    cols = st.columns(4)
+    cols[0].metric("Toplam oyuncu", len(squad))
+    known_ages = squad.loc[squad["age"] > 0, "age"]
+    cols[1].metric("Yaş ortalaması", f"{known_ages.mean():.1f}" if len(known_ages) else "-")
+    cols[2].metric("En iyi 11 ortalaması", f"%{rated['best_score'].head(11).mean():.0f}")
+    cols[3].metric("En iyi oyuncu", rated.at[0, "name"])
+
+    left, right = st.columns(2)
+    for column, title, items in (
+        (left, "En Güçlü 3 Özellik", profile.strengths),
+        (right, "Zayıf Kalan Özellikler", profile.weaknesses),
+    ):
+        with column.container(border=True):
+            st.markdown(f"**{title}**")
+            for label, value, delta in items:
+                st.markdown(f"{label}: **{value:.0f}/100** ({delta:+.1f})")
+    st.caption("Parantezdeki fark, özelliğin takımının kendi genel seviyesine göre ne kadar önde ya da geride olduğunu gösterir.")
+    if profile.weak_zones:
+        st.warning("Takviye isteyen bölgeler: " + "; ".join(profile.weak_zones))
+
+    left, right = st.columns([4, 3])
+    with left:
+        st.markdown("**En iyi oyuncular**")
+        top = rated.head(11)
+        st.dataframe(
+            pd.DataFrame({
+                "Oyuncu": top["name"], "Yaş": top["age"], "Mevki": top["best_position"].map(POSITION_LABELS),
+                "En İyi Rol": [f"{ROLES[r].name} ({d})" for r, d in zip(top["best_role"], top["best_duty"])],
+                "Uyum": top["best_score"],
+            }),
+            hide_index=True, width="stretch", height=422, column_config={"Uyum": SCORE},
+        )
+    with right:
+        st.markdown("**Bölge bölge durum**")
+        st.dataframe(profile.zones, hide_index=True, width="stretch",
+                     column_config={"As Kalite": st.column_config.NumberColumn(format="%.0f")})
+
+
+def lineup_table(tactic: Tactic) -> pd.DataFrame:
+    return pd.DataFrame(
+        [
+            {
+                "Mevki": a.position_label, "Oyuncu": a.player if a.natural else f"{a.player} *",
+                "Rol (Görev)": f"{a.role} ({a.duty})", "Uyum": a.score,
+            }
+            for a in tactic.lineup
+        ]
+    )
+
+
+def game_roles_table(tactic: Tactic) -> pd.DataFrame:
+    """Rol/görev ikililerinin FM27'deki ikili rol karşılıkları."""
+    return pd.DataFrame(
+        [
+            {"Oyuncu": a.player, "Topa Sahipken": in_possession, "Top Rakipteyken": out}
+            for a in tactic.lineup
+            for in_possession, out in [fm27_roles(a.role_key, a.duty, a.slot.position)]
+        ]
+    )
+
+
+def show_tactic(tactic: Tactic, title: str, raw: bytes) -> None:
+    formation = tactic.formation
+    st.subheader(f"{formation.shape} {formation.title}")
+    cols = st.columns(4)
+    cols[0].metric("Toplam uyum", f"%{tactic.score:.0f}")
+    cols[1].metric("İlk 11", f"%{tactic.xi_score:.0f}")
+    cols[2].metric("Tarza uygunluk", f"%{tactic.style_score:.0f}")
+    cols[3].metric("Yedek kalitesi", f"%{tactic.depth_score:.0f}")
+    st.info(f"**Neden bu taktik?** {tactic.rationale}")
+
+    left, right = st.columns(2)
+    with left:
+        png = tactic_png(tactic, title, raw)
+        st.image(png, width="stretch")
+        st.download_button("Haritayı PNG indir", png, f"{title}_{formation.shape}.png".replace(" ", "_"), "image/png",
+                           key=f"png-{title}")
+    with right:
+        st.markdown("**İlk 11**")
+        table = lineup_table(tactic)
+        st.dataframe(table, hide_index=True, width="stretch", height=422, column_config={"Uyum": SCORE})
+        if not all(a.natural for a in tactic.lineup):
+            st.caption("* Doğal mevkisi dışında oynuyor; puanı buna göre düşürüldü.")
+        st.markdown("**FM27'de seçeceğin roller**")
+        st.dataframe(game_roles_table(tactic), hide_index=True, width="stretch", height=422)
+        st.caption("FM26'dan beri oyunda görev seçimi yok; bunlar yukarıdaki rol ve görevin en yakın karşılıkları.")
+        with st.expander("Yedekler"):
+            st.dataframe(
+                pd.DataFrame([{"Mevki": a.position_label, "Oyuncu": a.player, "Rol": a.role, "Uyum": a.score}
+                              for a in tactic.bench]),
+                hide_index=True, width="stretch", column_config={"Uyum": SCORE},
+            )
+
+    st.markdown("**Takım Talimatları**")
+    for column, phase in zip(st.columns(3), (IN_POSSESSION, TRANSITION, OUT_OF_POSSESSION)):
+        with column.container(border=True, height="stretch"):
+            st.markdown(f"**{phase}**")
+            for item in (i for i in tactic.instructions if i.phase == phase):
+                st.markdown(f"{item.name}: **{item.value}**")
+                st.caption(item.english + (f"  \nKadroya göre ayarlandı: {item.reason}" if item.reason else ""))
+
+
+def main() -> None:
+    st.title("FM27 Kadro ve Taktik Analizi")
+    raw = sidebar()
+    if raw is None:
+        st.info("Soldan FM kadro dosyanı yükle ya da **Örnek Kadroyla Test Et** butonuna bas.")
+        return
+    try:
+        parsed, rated, profile, (plan_a, plan_b) = analyse(raw)
+    except (SquadParseError, ValueError) as error:
+        st.error(str(error))
+        return
+
+    for warning in parsed.warnings:
+        st.warning(warning)
+    if parsed.missing_attributes or parsed.unknown_headers:
+        with st.expander(f"Dosya notları: {len(parsed.missing_attributes)} özellik sütunu eksik"):
+            if parsed.missing_attributes:
+                st.write("Dosyada bulunamayan özellikler:", ", ".join(parsed.missing_attributes))
+            if parsed.unknown_headers:
+                st.write("Kullanılmayan sütunlar:", ", ".join(parsed.unknown_headers))
+
+    show_summary(parsed.df, rated, profile)
+    st.divider()
+    for tab, tactic, title in zip(
+        st.tabs(["Plan A (Ana Taktik)", "Plan B (Alternatif Taktik)"]), (plan_a, plan_b), ("Plan A", "Plan B")
+    ):
+        with tab:
+            show_tactic(tactic, title, raw)
+
+
+main()
