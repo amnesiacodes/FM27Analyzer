@@ -97,7 +97,6 @@ def test_hostile_files_are_rejected_cleanly(raw):
         parse_squad(raw)
 
 
-@pytest.mark.xfail(strict=True, reason="Bilinen açık: dosyadaki resim bağlantıları Markdown olarak işleniyor")
 def test_player_name_cannot_load_remote_image(monkeypatch, tmp_path):
     html = _sample_with("![x](https://example.invalid/a.png)")
     html = re.sub(r"(<td>!\[x\]\(.*?</td><td>\d+</td>)<td>.*?</td>", r"\1<td>??</td>", html)  # mevkisi okunamasın
@@ -108,7 +107,6 @@ def test_player_name_cannot_load_remote_image(monkeypatch, tmp_path):
     assert app.warning and not any(re.search(r"(?<!\\)!\[", w.value) for w in app.warning)
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError, reason="Bilinen hata: isimdeki $ işareti formül sanılıyor")
 def test_player_name_is_drawn_as_plain_text():
     plan, _ = choose_tactics(parse_squad(_sample_with(r"A $\frac{$ B")).df)
     draw_tactic(plan, "Plan A").savefig(io.BytesIO(), format="png")

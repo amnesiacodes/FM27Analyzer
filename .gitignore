@@ -2,3 +2,9 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+
+# Kendi kadro dosyaların yanlışlıkla depoya eklenmesin
+*.html
+*.htm
+*.rtf
+!data/sample_squad.html

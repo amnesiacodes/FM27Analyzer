@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -27,6 +28,12 @@ EXPORT_STEPS = """
 1-4. adımlar bir kereliktir. Sonraki seferlerde aynı görünüm açıkken yalnızca **F8**'e basman yeter.
 """
 SCORE = st.column_config.NumberColumn("Uyum", format="%%%.0f", width="small")
+
+
+def plain(text: str) -> str:
+    """Dosyadan gelen metni Markdown'da düz yazı yapar; içindeki bağlantı ve resimler çalışmaz."""
+    return re.sub(r"([\\`*_{}\[\]()<>#+!|$~:&-])", r"\\\1", text)
+
 
 st.set_page_config(page_title="FM27 Kadro ve Taktik Analizi", page_icon="⚽", layout="wide")
 
@@ -55,7 +62,7 @@ def sidebar() -> bytes | None:
         if export := latest_export():
             if st.button("Oyundan Son Kadroyu Al", type="primary", width="stretch"):
                 st.session_state["picked"] = (upload_id, export.name, export.read_bytes())
-            st.caption(f"En yeni dosya: {export.name}")
+            st.caption(f"En yeni dosya: {plain(export.name)}")
         if st.button("Örnek Kadroyla Test Et", width="stretch"):
             st.session_state["picked"] = (upload_id, "Örnek kadro", SAMPLE.read_bytes())
         st.caption(
@@ -64,7 +71,7 @@ def sidebar() -> bytes | None:
         )
         picked = st.session_state.get("picked")
         if picked and picked[0] == upload_id:
-            st.success(f"Açık olan: {picked[1]}")
+            st.success(f"Açık olan: {plain(picked[1])}")
             return picked[2]
     return upload.getvalue() if upload else None
 
@@ -76,7 +83,7 @@ def show_summary(squad: pd.DataFrame, rated: pd.DataFrame, profile) -> None:
     known_ages = squad.loc[squad["age"] > 0, "age"]
     cols[1].metric("Yaş ortalaması", f"{known_ages.mean():.1f}" if len(known_ages) else "-")
     cols[2].metric("En iyi 11 ortalaması", f"%{rated['best_score'].head(11).mean():.0f}")
-    cols[3].metric("En iyi oyuncu", rated.at[0, "name"])
+    cols[3].metric("En iyi oyuncu", plain(rated.at[0, "name"]))
 
     left, right = st.columns(2)
     for column, title, items in (
@@ -89,7 +96,7 @@ def show_summary(squad: pd.DataFrame, rated: pd.DataFrame, profile) -> None:
                 st.markdown(f"{label}: **{value:.0f}/100** ({delta:+.1f})")
     st.caption("Parantezdeki fark, özelliğin takımının kendi genel seviyesine göre ne kadar önde ya da geride olduğunu gösterir.")
     if profile.weak_zones:
-        st.warning("Takviye isteyen bölgeler: " + "; ".join(profile.weak_zones))
+        st.warning("Takviye isteyen bölgeler: " + plain("; ".join(profile.weak_zones)))
 
     players, zones = st.tabs(["En iyi oyuncular", "Bölge bölge durum"])
     with players:
@@ -134,7 +141,7 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
     cols[1].metric("İlk 11", f"%{tactic.xi_score:.0f}")
     cols[2].metric("Tarza uygunluk", f"%{tactic.style_score:.0f}")
     cols[3].metric("Yedek kalitesi", f"%{tactic.depth_score:.0f}")
-    st.info(f"**Neden bu taktik?** {tactic.rationale}")
+    st.info(f"**Neden bu taktik?** {plain(tactic.rationale)}")
 
     left, right = st.columns(2)
     with left:
@@ -163,17 +170,17 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
             st.markdown(f"**{phase}**")
             for item in (i for i in tactic.instructions if i.phase == phase):
                 st.markdown(f"{item.name}: **{item.value}**")
-                st.caption(item.english + (f"  \nKadroya göre ayarlandı: {item.reason}" if item.reason else ""))
+                st.caption(item.english + (f"  \nKadroya göre ayarlandı: {plain(item.reason)}" if item.reason else ""))
 
 
 def show_without_attributes(message: str, parsed: ParsedSquad) -> None:
-    st.error(message)
+    st.error(plain(message))
     st.subheader("Özellikleri içeren dosyayı alma")
     st.markdown(EXPORT_STEPS)
     st.caption("Adımlar FM27 Print Screen Export eklentisi içindir.")
     if parsed.unknown_headers:
         with st.expander("Dosyada tanınmayan sütunlar"):
-            st.write(", ".join(parsed.unknown_headers))
+            st.write(plain(", ".join(parsed.unknown_headers)))
     st.subheader("Bu dosyadan çıkan mevki derinliği")
     st.dataframe(zone_depth(parsed.df), hide_index=True, width="stretch")
 
@@ -192,11 +199,11 @@ def main() -> None:
         show_without_attributes(str(error), error.squad)
         return
     except (SquadParseError, ValueError) as error:
-        st.error(str(error))
+        st.error(plain(str(error)))
         return
 
     for warning in parsed.warnings:
-        st.warning(warning)
+        st.warning(plain(warning))
     if parsed.missing_attributes:
         st.warning(f"{len(parsed.missing_attributes)} özellik sütunu eksik. Puanlar yalnızca bulunan özelliklerle hesaplandı.")
     if parsed.missing_attributes or parsed.unknown_headers:
@@ -204,7 +211,7 @@ def main() -> None:
             if parsed.missing_attributes:
                 st.write("Dosyada bulunamayan özellikler:", ", ".join(parsed.missing_attributes))
             if parsed.unknown_headers:
-                st.write("Kullanılmayan sütunlar:", ", ".join(parsed.unknown_headers))
+                st.write("Kullanılmayan sütunlar:", plain(", ".join(parsed.unknown_headers)))
 
     show_summary(squad, rated, profile)
     st.divider()

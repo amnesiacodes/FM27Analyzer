@@ -62,7 +62,7 @@ def _player(ax, a: Assignment) -> None:
     )
     ax.text(x, y - 0.1, f"%{a.score:.0f}", color=INK, fontsize=10.5, fontweight="bold", ha="center", va="center", zorder=5)
     lines = [
-        TextArea(short_name(a.player), textprops={"color": INK, "fontsize": 10.5, "fontweight": "bold"}),
+        TextArea(short_name(a.player), textprops={"parse_math": False, "color": INK, "fontsize": 10.5, "fontweight": "bold"}),
         TextArea(f"{IP_MARK} {short_role(ROLES[a.ip_role].label)}", textprops={"color": INK_SOFT, "fontsize": 9}),
         TextArea(f"{OOP_MARK} {short_role(ROLES[a.oop_role].label)}", textprops={"color": INK_SOFT, "fontsize": 9}),
     ]
