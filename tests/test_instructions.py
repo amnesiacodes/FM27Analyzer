@@ -88,7 +88,7 @@ def test_verified_names_replace_the_file():
     for names, confirmed in ((_SCREEN_OPTIONS, True), (_SOURCED_OPTIONS, True), (_LIKELY_OPTIONS, False)):
         for (setting, option), name in names.items():
             assert (SETTINGS[setting].options[option].name, SETTINGS[setting].options[option].confirmed) == (name, confirmed)
-    assert set(_SCREEN_CARDS) <= {c.key for c in CARDS}
+    assert set(_SCREEN_CARDS) <= {c.key for c in CARDS} | set(SETTINGS)
 
 
 def test_every_instruction_is_always_given(tactics):

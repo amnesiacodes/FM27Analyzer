@@ -153,8 +153,8 @@ aynıdır. Oyun sistemlerinin varsayılan ayarları, takım talimatlarının İn
 ve [FM26 talimat rehberi](https://www.fmscout.com/a-fm26-team-instructions-guide.html) ile karşılaştırıldı.
 
 Rol adları `src/roles_config.py` içindeki `TURKISH` sözlüğünden değiştirilebilir. Talimat seçenekleri
-`data/team_instructions.json` dosyasında; oyun ekranından okunan ve kaynaklardan
-doğrulanan adlar `src/instructions_config.py` içinde ve onların yerine geçer. Bu adların çoğu [FMMatchLens](https://github.com/osnsyc/FMMatchLens) ile karşılaştırıldı.
+`data/team_instructions.json` dosyasında. `src/instructions_config.py` içindeki adlar onların yerine geçer; bunlar FM27
+ekran görüntülerinden, orada görülmeyenler [FMMatchLens](https://github.com/osnsyc/FMMatchLens) çevirisinden alındı.
 
 ## Proje yapısı
 
