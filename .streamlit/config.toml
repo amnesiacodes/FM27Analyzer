@@ -7,3 +7,7 @@ textColor = "#E8EFEA"
 
 [browser]
 gatherUsageStats = false
+
+[server]
+showEmailPrompt = false
+address = "localhost"

@@ -3,19 +3,58 @@
 Football Manager kadro dosyanı okur, oyuncuları rollere göre puanlar ve kadrona en uygun iki taktiği
 (Plan A ve Plan B) saha haritası, ilk 11 ve takım talimatlarıyla birlikte çıkarır.
 
-## Kurulum
+## Kurulum (Windows)
 
-Python 3.11 veya üstü gerekir.
+Kod bilmene ya da komut yazmana gerek yok. İlk kurulum birkaç dakika sürer ve bir kez yapılır.
+
+**1. Python'u kur.** Uygulama bununla çalışıyor.
+
+- [python.org/downloads](https://www.python.org/downloads/) sayfasını aç, sarı **Download** butonuna bas.
+- İnen dosyaya çift tıkla ve **Install** de. Pencerede *Add python.exe to PATH* kutusu varsa önce onu işaretle.
+
+**2. Uygulamayı indir.**
+
+- Bu sayfanın üst kısmındaki yeşil **Code** butonuna bas, **Download ZIP** seç.
+- İnen ZIP dosyasına sağ tıkla, **Tümünü Ayıkla** de. Yer olarak **Belgeler** klasörünü seçebilirsin.
+
+**3. Uygulamayı aç.**
+
+- Ayıkladığın klasörde **Baslat** dosyasına çift tıkla.
+- Siyah bir pencere açılır. İlk seferde gerekli parçaları indirir, bitene kadar kapatma.
+- Uygulama tarayıcında kendiliğinden açılır. Denemek için soldaki **Örnek Kadroyla Test Et** butonuna bas.
+
+Sonraki açılışlarda yalnızca **Baslat** dosyasına çift tıklaman yeter. Kapatmak için siyah pencereyi kapat.
+
+### Güncelleme
+
+- **ZIP ile indirdiysen:** ZIP'i yeniden indir, ayıkla ve yeni klasördeki **Baslat** dosyasını aç. Eski klasörü
+  silebilirsin.
+- **`git clone` ile indirdiysen:** Klasördeki **Guncelle** dosyasına çift tıkla, sonra **Baslat** dosyasını aç.
+  `git pull` komutunu senin yerine çalıştırır.
+
+### Takılırsan
+
+| Ne görüyorsun? | Ne yapmalısın? |
+|---|---|
+| "Windows kişisel bilgisayarınızı korudu" | İnternetten inen dosyalarda çıkabilir. **Ek bilgi**, sonra **Yine de çalıştır** de. |
+| "Python bulunamadi" | 1. adımı yap, sonra **Baslat** dosyasını yeniden aç. |
+| "Uygulama dosyalari bulunamadi" | ZIP'in içinden açmışsın. Önce **Tümünü Ayıkla** de. |
+| "Permission denied" ya da "Erişim engellendi" | Klasörü **Belgeler** içine taşı. `Program Files` ve `Windows` klasörlerine yazma izni yoktur. |
+| Tarayıcı açılmadı | Siyah pencere açıkken tarayıcının adres çubuğuna `localhost:8501` yaz. |
+
+<details>
+<summary>macOS, Linux ya da terminal kullanmak isteyenler</summary>
+
+Python 3.11 veya üstü gerekir. Uygulamanın klasöründe:
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate          # Windows
-source .venv/bin/activate       # macOS / Linux
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Tarayıcıda `http://localhost:8501` açılır. Denemek için soldaki **Örnek Kadroyla Test Et** butonuna bas.
+</details>
 
 ## Kadroyu oyundan alma
 
@@ -73,6 +112,8 @@ Rol adları Türkçe FM'deki yerleşik karşılıklarıyla yazılır (Sweeper Ke
 ## Proje yapısı
 
 ```
+Baslat.bat              Windows'ta kurar ve açar
+Guncelle.bat            Windows'ta git ile günceller
 app.py                  Streamlit arayüzü
 data/sample_squad.html  22 kurgu oyunculu örnek kadro
 src/exports.py          Oyunun dışa aktarma klasöründeki en yeni dosya
