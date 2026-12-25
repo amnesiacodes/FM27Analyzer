@@ -95,8 +95,8 @@ def ip_share(position: str) -> float:
 
 
 # Oyundaki Türkçe adlar; aynı rolün adı iki fazda farklı olabilir. Kaynak proje sahibinin oyundan çıkardığı liste ve
-# ekran görüntüleri. İngilizce karşılıklar anlam ve sıraya göre eşlendi; üçlü savunmanın kenarındaki Dar / Geniş Alanda
-# Oynayan Stoper eşleşmesi kesin değildir.
+# ekran görüntüleri. İngilizce karşılıklar anlam ve sıraya göre eşlendi, kenar stoperler ile kanat rollerinin
+# mevkilere ayrımını proje sahibi oyundan doğruladı.
 TURKISH: dict[str, dict[str, str]] = {
     IP: {
         "Goalkeeper": "Kaleci",
