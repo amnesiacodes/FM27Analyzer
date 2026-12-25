@@ -142,5 +142,19 @@ src/roles_config.py     Roller, ağırlıklar, dizilişler
 src/analyzer.py         Oyuncu puanları ve takım profili
 src/tactic_engine.py    Plan A/B, ilk 11, talimatlar
 src/visualizer.py       Saha haritası
+LICENSE.md              Lisans
 tests/                  Testler (pip install pytest && pytest)
 ```
+
+## Gizlilik
+
+Uygulama yalnızca kendi bilgisayarında çalışır. Kadro dosyan bir sunucuya gönderilmez ve kullanım istatistiği
+toplanmaz. İnternet yalnızca kurulum ve güncelleme sırasında gerekir.
+
+## Lisans
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). Kodu ticari olmayan amaçlarla kullanabilir, değiştirebilir ve
+paylaşabilirsin; paylaşırken lisansı ve telif notunu da eklemelisin. **Ticari amaçla kullanamazsın.** Bu bölüm
+özettir, geçerli olan lisans metnidir. Kullanılan kütüphaneler kendi lisanslarına tabidir.
+
+Resmi olmayan bir hayran projesidir; Sports Interactive ve SEGA ile bağlantısı yoktur.
