@@ -41,9 +41,13 @@ ZIP bir kopyadır, GitHub'a bağlı değildir. Bu yüzden **Guncelle** ve `git p
 
 1. [git-scm.com](https://git-scm.com/downloads/win) adresinden Git'i indirip kur. Seçenekleri değiştirmene gerek yok.
 2. **Belgeler** klasörünü aç, üstteki adres çubuğuna `powershell` yazıp Enter'a bas.
-3. Bu sayfadaki yeşil **Code** butonuna bas, **HTTPS** altındaki adresi kopyala.
-4. Açılan pencereye `git clone` yaz, bir boşluk bırak, adresi yapıştır ve Enter'a bas. GitHub girişi isterse giriş yap.
-5. Oluşan klasördeki **Baslat** dosyasına çift tıkla.
+3. Açılan pencereye şu satırı yapıştırıp Enter'a bas. GitHub girişi isterse giriş yap.
+
+   ```
+   git clone -b kadro-taktik-uygulamasi https://github.com/amnesiacodes/FM27Analyzer.git
+   ```
+
+4. Oluşan **FM27Analyzer** klasöründeki **Baslat** dosyasına çift tıkla.
 
 </details>
 
