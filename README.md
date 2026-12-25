@@ -121,13 +121,18 @@ ekleyebilirsin.
   Forvet, kanat/ofansif orta saha ve merkez orta sahada bu oyuncuların sayısı beklenenden fazlaysa o mevkiyi çok
   kullanan dizilişler puan kazanır, az kullananlar kaybeder (en çok 4 puan). Örneğin 3-4 iyi forvet çift forvetli
   dizilişleri öne çıkarır.
-- **Plan B:** Farklı dizilişler arasında ikinci en iyi seçenektir. Farklı yaklaşımlı bir taktik ona 2 puandan
+- **Dizilişler:** Her plan, oyundaki "Yeni Taktik Oluştur" ekranının üç adımını verir: oyun sistemi, topa sahipken
+  diziliş, top rakipteyken diziliş. Oyundaki 10 sistem, 12 hücum ve 10 savunma dizilişinden birbirine uyanların hepsi
+  denenir. Oyunun o sistem için önerdikleri küçük bir pay alır. Aynı 11 oyuncu iki dizilişte de yer alır, bu yüzden
+  kimse uzak bir mevkiye gönderilmez ve her yer değişikliği biraz puan düşürür. Savunma özellikleri geride kalan
+  kadroda topun arkasında daha kalabalık duran dizilişler öne çıkar.
+- **Plan B:** Sistemi ve topa sahipkenki dizilişi Plan A'dan farklı en iyi seçenektir. Farklı yaklaşımlı bir taktik ona 2 puandan
   yakınsa o tercih edilir.
-- **Oyun sistemi:** Oyunun "Bir Oyun Sistemi Seç" ekranındaki 10 sistemden, dizilişe uyan ve ilk 11'in kaldırabildiği
-  sistemler arasından kadronun güçlü yönlerine en yakın olanı seçilir. Örneğin Catenaccio yalnızca üç stoperli
+- **Oyun sistemi:** Sistemin dayandığı yönlerde kadro kendi seviyesinin üstündeyse o sistem puan kazanır. İlk 11'in
+  kaldıramayacağı sistemler elenir. Örneğin Catenaccio yalnızca üç stoperli
   dizilişlerde, Gegenpress yalnızca çalışkanlık ve dayanıklılık yeterliyse önerilir. Seçimin nedeni planda yazar.
-- **Zihniyet:** Oyun sisteminin varsayılan zihniyetinden başlar; ilk 11'in kalitesi ve hücum/savunma dengesi onu birer basamak oynatır.
-  Rakibin gücünü bilmez, maça göre sen değiştirebilirsin.
+- **Zihniyet:** Oyun sisteminin varsayılan zihniyetinden başlar; ilk 11'in kalitesi ve hücum/savunma
+  dengesi onu birer basamak oynatır. Rakibin gücünü bilmez, maça göre sen değiştirebilirsin.
 - **Talimatlar:** Oyun sisteminin talimatlarından başlar; sistemin özü olanlar sabit kalır, diğerleri
   ilk 11'e göre değişir ve çelişenler uyumlu hale getirilir. Örneğin yavaş stoperlerle savunma hattı öne
   çekilmez. Değişen talimatın altında nedeni yazar.
@@ -138,13 +143,15 @@ Ağırlıklar ve eşikler bu projenin varsayımıdır; Sports Interactive resmi 
 ## Roller
 
 FM27'de görev (Savunma/Destek/Hücum) yok. Her oyuncu topa sahipken ve top rakipteyken için ayrı rol alıyor.
-68 rol, mevkileri ve üçer anahtar özelliği [Wonderkid Finder listesinden](https://wonderkidfinder.com/fm27/roles/)
-geliyor. Oyun sistemlerinin varsayılan ayarları, takım talimatlarının İngilizce adları ve seçenekleri
+Topa sahipken rolleri ve Türkçe adları oyunun rol ekranından, ekranı henüz görülmeyen kanat bek ve kenar orta saha
+rolleri [AssMan rehberinden](https://assman.ai/guides/fm-roles-explained), üçer anahtar özellik
+[Wonderkid Finder listesinden](https://wonderkidfinder.com/fm27/roles/) geliyor. Dizilişler oyunun "Hepsi" sekmeleriyle
+aynıdır. Oyun sistemlerinin varsayılan ayarları, takım talimatlarının İngilizce adları ve seçenekleri
 [FM27 taktik rehberi](https://allthings.how/fm27-how-tactics-work/), [FootballGPT](https://footballgpt.co/fm/fm27/tactics)
 ve [FM26 talimat rehberi](https://www.fmscout.com/a-fm26-team-instructions-guide.html) ile karşılaştırıldı.
 
-Rol adları Türkçe FM'deki yerleşik karşılıklarıyla yazılır (Sweeper Keeper: Libero Kaleci). Adlar
-`src/roles_config.py` içindeki `TURKISH` sözlüğünden değiştirilebilir.
+Top rakipteyken rollerinin Türkçe adları oyun ekranından henüz doğrulanmadı; `src/roles_config.py` içindeki
+`_UNVERIFIED` sözlüğünde durur ve oradan değiştirilebilir.
 
 ## Proje yapısı
 
@@ -160,7 +167,7 @@ src/parser.py           Dosya okuma, başlık ve mevki çözümleme
 src/roles_config.py     Roller, ağırlıklar, dizilişler
 src/analyzer.py         Oyuncu puanları ve takım profili
 src/tactic_engine.py    Plan A/B, ilk 11, talimatlar
-src/visualizer.py       Saha haritası
+src/visualizer.py       İki fazın saha haritası
 LICENSE.md              Lisans
 tests/                  Testler (pip install pytest && pytest)
 ```

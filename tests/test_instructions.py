@@ -7,12 +7,13 @@ from streamlit.testing.v1 import AppTest
 
 from src.analyzer import DEPTH_GROUPS, team_profile
 from src.parser import ATTRIBUTE_GROUPS, parse_squad
-from src.roles_config import FORMATIONS, PLAY_STYLES
-from src.tactic_engine import _FIELDS, _MENTALITIES, choose_tactics, depth_effects, evaluate
+from src.roles_config import BY_KEY, IP_FORMATIONS, OOP_FORMATIONS, PLAY_STYLES
+from src.tactic_engine import _FIELDS, _MENTALITIES, choose_tactics, depth_effects
+
+from .squads import best_tactics
 
 SAMPLE = Path(__file__).resolve().parents[1] / "data" / "sample_squad.html"
 WIDE = {"AML", "AMR", "AMC", "ML", "MR"}
-BY_KEY = {f.key: f for f in FORMATIONS}
 
 
 @pytest.fixture(scope="module")
@@ -54,11 +55,7 @@ def variants(squad: pd.DataFrame):
 
 @pytest.fixture(scope="module")
 def tactics(squad):
-    result = []
-    for variant in variants(squad):
-        profile = team_profile(variant)
-        result += [evaluate(formation, variant, profile) for formation in FORMATIONS]
-    return result
+    return [tactic for variant in variants(squad) for tactic in best_tactics(variant)]
 
 
 def test_every_instruction_is_always_given(tactics):
@@ -81,7 +78,7 @@ def test_every_option_can_be_recommended(tactics):
 def test_instructions_never_contradict(tactics):
     for tactic in tactics:
         v = {i.name: i.value for i in tactic.instructions}
-        where = (tactic.formation.shape, v)
+        where = (tactic.system.name, tactic.formation.name, v)
         cautious = tactic.mentality.value in {"Çok Savunmacı", "Savunmacı", "Temkinli"}
         assert not (v["Uzaktan Şutlar"] == "Gördüğün Yerden Vur" and v["Pas Sabrı"].startswith("Ceza")), where
         assert not (v["Pas Sabrı"] == "Erken Orta Yap" and v["Oynanacak Bölge"] == "Merkezden Oyna"), where
@@ -104,12 +101,12 @@ def test_system_keeps_its_core_instructions(tactics):
     """Kadro verisi, seçilen sistemi o sistem yapan talimatları bozmaz."""
     for tactic in tactics:
         system, given = tactic.system, {i.name: i.value for i in tactic.instructions}
-        assert tactic.formation.key in system.shapes
+        assert tactic.formation.key in system.ip
         for key in system.core:
             _, name, _, values = _FIELDS[key]
             assert given[name] == values[system.base[key]][0], (system.name, name)
         if system.name == "Catenaccio":
-            assert sum(s.position == "DC" for s in tactic.formation.slots) == 3
+            assert tactic.formation.count("DC") == 3
 
 
 def test_every_system_is_valid_and_reachable(tactics):
@@ -117,7 +114,7 @@ def test_every_system_is_valid_and_reachable(tactics):
     for system in PLAY_STYLES:
         assert system.core <= set(system.base) <= set(_FIELDS)
         assert all(value in _FIELDS[key][3] for key, value in system.base.items())
-        assert set(system.shapes) <= set(BY_KEY)
+        assert set(system.ip + system.oop) <= set(BY_KEY)
     assert {t.system.name for t in tactics} == {s.name for s in PLAY_STYLES}
 
 
@@ -132,24 +129,24 @@ def test_many_good_strikers_bring_a_two_striker_plan(squad):
     deep = with_depth(squad, "forvet", 3)
     assert len(team_profile(deep).starters["forvet"]) == 4
     plan = choose_tactics(deep)[0]
-    assert sum(s.position == "ST" for s in plan.formation.slots) == 2
-    assert "4 kaliteli forvet bulunduğu için çift forvetli" in plan.rationale
+    assert plan.formation.count("ST") == 2
+    assert "4 kaliteli forvet bulunduğu için çift forvetli" in plan.formation_reason
 
 
 def test_many_good_wingers_bring_a_winger_plan(squad):
-    assert choose_tactics(with_depth(squad, "kanat/ofansif orta saha", 2))[0].formation.key in {"4231", "433"}
+    assert choose_tactics(with_depth(squad, "kanat/ofansif orta saha", 2))[0].formation.count("AML", "AMR", "AMC") >= 2
 
 
 def test_central_depth_without_wingers_brings_a_central_plan(squad):
     central = with_depth(squad, "merkez orta saha", 3)
     central = central[[not {"AML", "AMR", "ML", "MR"}.intersection(p) for p in central["positions"]]]
     central = central.reset_index(drop=True)
-    assert choose_tactics(central)[0].formation.key in {"442d", "352", "532"}
+    assert choose_tactics(central)[0].formation.count("AML", "AMR", "ML", "MR") == 0
 
 
 def test_depth_rewards_only_formations_that_use_it(squad):
     profile = team_profile(with_depth(squad, "forvet", 3))
-    assert depth_effects(BY_KEY["442"], profile)["forvet"] > 0 > depth_effects(BY_KEY["4231"], profile)["forvet"]
+    assert depth_effects(BY_KEY["4222"], profile)["forvet"] > 0 > depth_effects(BY_KEY["4231"], profile)["forvet"]
 
 
 def test_starters_are_counted_in_their_natural_position(squad):
@@ -164,7 +161,10 @@ def test_app_shows_mentality_and_all_instructions():
     assert not app.exception and not app.error
     assert [m.value in dict(_MENTALITIES) for m in app.metric if m.label == "Zihniyet"] == [True, True]
     systems = {s.name for s in PLAY_STYLES}
-    assert [m.value in systems for m in app.metric if m.label == "Oyun Sistemi"] == [True, True]
+    assert [m.value in systems for m in app.metric if m.label == "1. Oyun Sistemi"] == [True, True]
+    for label, keys in (("2. Diziliş - Topa Sahipken", IP_FORMATIONS), ("3. Diziliş - Top Rakipteyken", OOP_FORMATIONS)):
+        names = {BY_KEY[key].name for key in keys}
+        assert [m.value in names for m in app.metric if m.label == label] == [True, True]
     shown = [m.value for m in app.markdown]
     for _, name, _, _ in _FIELDS.values():
         assert sum(text.startswith(f"{name}: **") for text in shown) == 2, name

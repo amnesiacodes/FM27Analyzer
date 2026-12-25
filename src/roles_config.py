@@ -29,6 +29,7 @@ _NEAR = {
     ("MR", "AMR"): 0.92, ("ML", "AML"): 0.92, ("MR", "ML"): 0.85, ("AMR", "AML"): 0.88,
     ("AMC", "AMR"): 0.80, ("AMC", "AML"): 0.80, ("AMC", "ST"): 0.82,
     ("AMR", "ST"): 0.78, ("AML", "ST"): 0.78, ("MC", "MR"): 0.75, ("MC", "ML"): 0.75,
+    ("AMC", "MR"): 0.75, ("AMC", "ML"): 0.75,
 }
 UNFAMILIAR = 0.50
 
@@ -75,7 +76,7 @@ _SUPPORT: dict[str, tuple[str, str, float]] = {
 @dataclass(frozen=True)
 class Role:
     name: str
-    group: str
+    groups: tuple[str, ...]  # rolün seçilebildiği mevki grupları
     phases: tuple[str, ...]
     key: tuple[str, ...]
     foot: str = ""  # "same": kanadıyla aynı ayak, "opposite": ters ayak
@@ -84,8 +85,8 @@ class Role:
     def label(self) -> str:
         return TURKISH[self.name]
 
-    def weights(self, phase: str) -> dict[str, float]:
-        support = _SUPPORT[self.group][0 if phase == IP else 1].split()
+    def weights(self, phase: str, position: str) -> dict[str, float]:
+        support = _SUPPORT[ROLE_GROUP[position]][0 if phase == IP else 1].split()
         return {**dict.fromkeys(support, PREFERABLE), **dict.fromkeys(self.key, KEY)}
 
 
@@ -94,78 +95,80 @@ def ip_share(position: str) -> float:
     return _SUPPORT[ROLE_GROUP[position]][2]
 
 
-# Türkçe FM'deki yerleşik adlar, sözlük çevirisi değil. Kaynaklar: footballmanager.com/tr yazıları,
-# FM'in eski Türkçe sürümleri ve proje sahibinin verdiği karşılıklar.
-TURKISH: dict[str, str] = {
+# Oyunun Türkçe rol ekranında görülen adlar (topa sahipken).
+_SEEN_IN_GAME: dict[str, str] = {
     "Goalkeeper": "Kaleci",
-    "Ball-Playing Goalkeeper": "Pasör Kaleci",
-    "No-Nonsense Goalkeeper": "Çakılı Kaleci",
-    "Sweeper Keeper": "Libero Kaleci",
+    "Ball-Playing Goalkeeper": "Ayağı İyi Kaleci",
+    "No-Nonsense Goalkeeper": "Risksiz Oynayan Kaleci",
     "Centre-Back": "Stoper",
-    "Ball-Playing Centre-Back": "Pasör Stoper",
+    "Advanced Centre-Back": "Topla Çıkan Stoper",
+    "Ball-Playing Centre-Back": "Ayağı İyi Stoper",
     "No-Nonsense Centre-Back": "Çakılı Stoper",
+    "Full-Back": "Standart Bek",
+    "Wing-Back": "Kanat Bek",
+    "Inside Wing-Back": "İç Koridorda Oynayan Kanat Bek",
+    "Inside Full-Back": "Stoperleşen Bek",
+    "Playmaking Wing-Back": "Oyun Kurucu Kanat Bek",
+    "Defensive Midfielder": "Defansif Orta Saha",
+    "Deep-Lying Playmaker": "Derin Oyun Kurucu",
+    "Box-to-Box Midfielder": "İki Yönlü Orta Saha",
+    "Half-Back": "Gizli Libero",
+    "Box-to-Box Playmaker": "İki Yönlü Oyun Kurucu",
+    "Central Midfielder": "Merkez Orta Saha",
+    "Channel Midfielder": "İç Merkez Orta Saha",
+    "Midfield Playmaker": "Oyun Kurucu Orta Saha",
+    "Attacking Midfielder": "Ofansif Orta Saha",
+    "Advanced Playmaker": "Ofansif Oyun Kurucu",
+    "Free Role": "Serbest Oyuncu",
+    "Second Striker": "İkinci Forvet",
+    "Winger": "Kanat Oyuncusu",
+    "Inside Forward": "Kanat Forvet",
+    "Wide Playmaker": "Oyun Kurucu Kanat",
+    "Wide Forward": "Dış Kanat Forvet",
+    "Inside Winger": "İç Kanat Oyuncusu",
+    "Deep-Lying Forward": "Yardımcı Forvet",
+    "Centre Forward": "Merkez Forvet",
+    "Target Forward": "Pivot Santrafor",
+    "Poacher": "Fırsatçı Golcü",
+    "Channel Forward": "İç Forvet",
+    "False Nine": "Sahte 9",
+}
+# Oyun ekranında henüz doğrulanmamış adlar: proje sahibinin verdiği ya da yerleşik karşılıklar.
+_UNVERIFIED: dict[str, str] = {
+    "Sweeper Keeper": "Libero Kaleci",
     "Overlapping Centre-Back": "İleri Çıkan Stoper",
-    "Full-Back": "Bek",
     "Pressing Full-Back": "Çalışkan Bek",
     "Holding Full-Back": "Sabit Bek",
-    "Wing-Back": "Kanat Bek",
     "Advanced Wing-Back": "Yaratıcı Kanat Bek",
-    "Inside Wing-Back": "İç Kanat Bek",
-    "Playmaking Wing-Back": "Oyun Kuran Kanat Bek",
-    "Defensive Midfielder": "Defansif Orta Saha",
-    "Deep-Lying Playmaker": "Defansif Oyun Kurucu",
-    "Half-Back": "Gizli Libero",
     "Screening Defensive Midfielder": "Alan Kapatan Defansif Orta Saha",
     "Pressing Defensive Midfielder": "Pres Yapan Defansif Orta Saha",
-    "Central Midfielder": "Merkez Orta Saha",
-    "Midfield Playmaker": "Oyun Kurucu Orta Saha",
-    "Box-to-Box Midfielder": "İki Yönlü Orta Saha",
-    "Channel Midfielder": "Kanada Destek Orta Saha",
     "Wide-Covering Central Midfielder": "Geniş Tutan Merkez Orta Saha",
     "Wide Midfielder": "Çalışkan Kanat Oyuncusu",
     "Wide Central Midfielder": "Geniş Merkez Orta Saha",
-    "Attacking Midfielder": "Ofansif Orta Saha",
-    "Winger": "Kanat Oyuncusu",
-    "Inside Forward": "Kanat Forvet",
-    "Wide Forward": "Geniş Forvet",
     "Wide Outlet Winger": "Geniş Yıpratıcı Kanat Oyuncusu",
-    "Target Forward": "Pivot Santrafor",
-    "Poacher": "Fırsatçı Golcü",
-    "Deep-Lying Forward": "Yardımcı Forvet",
-    "False Nine": "Sahte Forvet",
-    "Channel Forward": "Kanal Forvet",
     "Line-Holding Keeper": "Çizgi Kalecisi",
-    "Advanced Centre-Back": "Öne Çıkan Stoper",
     "Wide Centre-Back": "Kenar Stoperi",
     "Stopping Centre-Back": "Kesici Stoper",
     "Covering Centre-Back": "Sigorta Stoper",
-    "Inside Full-Back": "İç Bek",
     "Holding Wing-Back": "Tutucu Kanat Bek",
     "Pressing Wing-Back": "Önde Basan Kanat Bek",
     "Dropping Defensive Midfielder": "Derine İnen Ön Libero",
     "Wide-Covering Defensive Midfielder": "Kenar Kapatıcı Ön Libero",
-    "Box-to-Box Playmaker": "İki Yönlü Oyun Kurucu",
     "Pressing Central Midfielder": "Baskıcı Merkez Orta Saha",
     "Screening Central Midfielder": "Perdeleyici Merkez Orta Saha",
     "Tracking Wide Midfielder": "Takipçi Kenar Orta Saha",
     "Wide Outlet Midfielder": "Kenar Geçiş Oyuncusu",
-    "Advanced Playmaker": "Ofansif Oyun Kurucu",
-    "Free Role": "Serbest Rol",
     "Tracking Attacking Midfielder": "Takipçi Ofansif Orta Saha",
     "Central Outlet Attacking Midfielder": "Merkez Geçiş Oyun Kurucusu",
     "Splitting Outlet Attacking Midfielder": "Savunma Arkası Çıkış Oyuncusu",
-    "Inside Winger": "Ters Ayaklı Kanat",
     "Half-Space Winger": "İç Koridor Kanadı",
-    "Wide Playmaker": "Kenar Oyun Kurucusu",
     "Tracking Winger": "Takipçi Kanat",
     "Inverting Outlet Winger": "İçe Kıvrılan Geçiş Kanadı",
-    "Centre Forward": "Santrafor",
-    "Second Striker": "İkinci Forvet",
-    "Half-Space Forward": "İç Koridor Forveti",
     "Tracking Centre Forward": "Takipçi Santrafor",
     "Central Outlet Centre Forward": "Merkez Geçiş Santraforu",
     "Splitting Outlet Centre Forward": "Savunma Arasını Yaran Santrafor",
 }
+TURKISH: dict[str, str] = _SEEN_IN_GAME | _UNVERIFIED
 
 
 BOTH = (IP, OOP)
@@ -205,6 +208,8 @@ _ROLE_ROWS: dict[str, list[tuple]] = {
     "DM": [
         ("Defensive Midfielder", BOTH, "tackling positioning decisions"),
         ("Deep-Lying Playmaker", (IP,), "passing vision decisions"),
+        ("Box-to-Box Midfielder", (IP,), "stamina work_rate off_the_ball"),
+        ("Box-to-Box Playmaker", (IP,), "passing stamina vision"),
         ("Half-Back", (IP,), "positioning passing decisions"),
         ("Dropping Defensive Midfielder", (OOP,), "positioning marking tackling"),
         ("Screening Defensive Midfielder", (OOP,), "positioning decisions marking"),
@@ -214,8 +219,7 @@ _ROLE_ROWS: dict[str, list[tuple]] = {
     "MC": [
         ("Central Midfielder", BOTH, "passing decisions work_rate"),
         ("Midfield Playmaker", (IP,), "passing vision first_touch"),
-        ("Box-to-Box Midfielder", (IP,), "stamina work_rate off_the_ball"),
-        ("Box-to-Box Playmaker", (IP,), "passing stamina vision"),
+        ("Wide Central Midfielder", (IP,), "passing decisions first_touch"),
         ("Channel Midfielder", (IP,), "off_the_ball dribbling pace"),
         ("Pressing Central Midfielder", (OOP,), "work_rate stamina tackling"),
         ("Screening Central Midfielder", (OOP,), "positioning decisions marking"),
@@ -223,7 +227,6 @@ _ROLE_ROWS: dict[str, list[tuple]] = {
     ],
     "WM": [
         ("Wide Midfielder", BOTH, "work_rate crossing stamina"),
-        ("Wide Central Midfielder", (IP,), "passing decisions first_touch"),
         ("Tracking Wide Midfielder", (OOP,), "work_rate stamina marking"),
         ("Wide Outlet Midfielder", (OOP,), "pace off_the_ball first_touch"),
     ],
@@ -231,6 +234,7 @@ _ROLE_ROWS: dict[str, list[tuple]] = {
         ("Attacking Midfielder", BOTH, "passing off_the_ball first_touch"),
         ("Advanced Playmaker", (IP,), "vision passing first_touch"),
         ("Free Role", (IP,), "vision dribbling off_the_ball"),
+        ("Second Striker", (IP,), "off_the_ball finishing first_touch"),
         ("Tracking Attacking Midfielder", (OOP,), "work_rate stamina marking"),
         ("Central Outlet Attacking Midfielder", (OOP,), "off_the_ball first_touch pace"),
         ("Splitting Outlet Attacking Midfielder", (OOP,), "off_the_ball pace first_touch"),
@@ -253,15 +257,23 @@ _ROLE_ROWS: dict[str, list[tuple]] = {
         ("Deep-Lying Forward", (IP,), "first_touch passing strength"),
         ("False Nine", (IP,), "passing vision first_touch"),
         ("Channel Forward", (IP,), "pace off_the_ball work_rate"),
-        ("Second Striker", (IP,), "off_the_ball finishing first_touch"),
-        ("Half-Space Forward", (IP,), "off_the_ball passing dribbling"),
         ("Tracking Centre Forward", (OOP,), "work_rate stamina marking"),
         ("Central Outlet Centre Forward", (OOP,), "off_the_ball strength first_touch"),
         ("Splitting Outlet Centre Forward", (OOP,), "pace off_the_ball finishing"),
     ],
 }
+# Topa sahipken birden çok mevkide seçilebilen roller: grup -> kendi listesine eklenenler. Kaynak oyun ekranı; ekranı
+# henüz görülmeyen kanat bek (WB) ve kenar orta saha (WM) için https://assman.ai/guides/fm-roles-explained.
+_SHARED: dict[str, tuple[str, ...]] = {
+    "FB": ("Wing-Back", "Inside Wing-Back", "Playmaking Wing-Back"),
+    "MC": ("Attacking Midfielder", "Advanced Playmaker"),
+    "AM": ("Channel Midfielder",),
+    "WM": ("Winger", "Inside Winger", "Wide Playmaker"),
+}
+# Oyundaki kanat listesinde görülmedi; liste ekranda kesik olduğu için silinmedi ama önerilmez.
+NOT_OFFERED = frozenset({"Half-Space Winger"})
 ROLES: dict[str, Role] = {
-    name: Role(name, group, phases, tuple(key.split()), *extra)
+    name: Role(name, (group, *(g for g, names in _SHARED.items() if name in names)), phases, tuple(key.split()), *extra)
     for group, rows in _ROLE_ROWS.items()
     for name, phases, key, *extra in rows
 }
@@ -269,7 +281,11 @@ ROLES: dict[str, Role] = {
 
 def roles_for(position: str, phase: str) -> list[str]:
     """Bir mevkide o fazda seçilebilen roller."""
-    return [r.name for r in ROLES.values() if r.group == ROLE_GROUP[position] and phase in r.phases]
+    group = ROLE_GROUP[position]
+    return [
+        r.name for r in ROLES.values()
+        if phase in r.phases and r.name not in NOT_OFFERED and group in (r.groups if phase == IP else r.groups[:1])
+    ]
 
 
 @dataclass(frozen=True)
@@ -277,181 +293,84 @@ class Slot:
     position: str
     x: float  # 0 sol çizgi, 100 sağ çizgi (hücum yönü yukarı)
     y: float  # 0 kendi kalemiz, 100 rakip kale
-    ip: tuple[str, ...]  # topa sahipken denenecek roller
-    oop: tuple[str, ...]  # top rakipteyken denenecek roller
 
 
 @dataclass(frozen=True)
 class Formation:
+    """Oyunun "Dizilişi Seç" ekranındaki hazır dizilişlerden biri. Topa sahipken ve top rakipteyken ayrı seçilir."""
+
     key: str
-    shape: str
+    name: str
+    english: str
     summary: str
     slots: tuple[Slot, ...] = field(repr=False)
 
+    def count(self, *positions: str) -> int:
+        return sum(s.position in positions for s in self.slots)
 
-def _s(position: str, x: float, y: float, ip: str, oop: str) -> Slot:
-    return Slot(position, x, y, tuple(ip.split(", ")), tuple(oop.split(", ")))
+
+# Mevki hattı -> sahadaki yükseklik; aynı mevkiden birden çok oyuncu varsa soldan sağa x değerleri.
+_HEIGHT = {"GK": 6, "DC": 22, "DL": 29, "DR": 29, "WBL": 36, "WBR": 36, "DM": 41, "MC": 54, "ML": 63, "MR": 63,
+           "AMC": 69, "AML": 71, "AMR": 71, "ST": 87}
+_SPREAD = {1: (50,), 2: (35, 65), 3: (25, 50, 75)}
 
 
-# Yan yana oynayan ikililerden biri tutar, diğeri çıkar; pres rolleri yalnızca pres yapan düzenlerde var.
-_CB_PASS = "Centre-Back, Ball-Playing Centre-Back"
-_CB_DIRECT = "Centre-Back, No-Nonsense Centre-Back"
-_STOP, _COVER = "Centre-Back, Stopping Centre-Back", "Centre-Back, Covering Centre-Back"
-_GOAL = "Centre Forward, Poacher, Channel Forward"
+def _formation(key: str, name: str, english: str, summary: str, positions: str, wide_pair: bool = False) -> Formation:
+    order = positions.split()
+    slots = []
+    for i, position in enumerate(order):
+        if position[-1] in "LR":
+            x = 11 if position[-1] == "L" else 89
+        else:
+            spread = _SPREAD[order.count(position)]
+            if position == "AMC" and len(spread) == 2:
+                spread = (23, 77) if wide_pair else (31, 69)
+            x = spread[order[:i].count(position)]
+        crowded = position == "AMC" and order.count("AMC") == 2 and "AML" in order  # dört kişilik hatta etiketler sığsın
+        slots.append(Slot(position, x, _HEIGHT[position] - 10 * crowded))
+    return Formation(key, name, english, summary, tuple(slots))
 
+
+# FM27'nin hazır dizilişleri: adlar ve mevkiler oyunun Türkçe "Hepsi" sekmelerinden.
+_FOUR, _FIVE = "GK DL DC DC DR", "GK WBL DC DC DC WBR"
 FORMATIONS: tuple[Formation, ...] = (
-    Formation(
-        "4231", "4-2-3-1",
-        "Tek forvetin arkasında üç ofansif oyuncu, önlerinde iki defansif orta saha olan diziliş.",
-        (
-            _s("GK", 50, 6, "Goalkeeper, Ball-Playing Goalkeeper", "Sweeper Keeper"),
-            _s("DL", 11, 30, "Full-Back, Inside Full-Back", "Pressing Full-Back"),
-            _s("DC", 36, 23, _CB_PASS, _STOP), _s("DC", 64, 23, _CB_PASS, _COVER),
-            _s("DR", 89, 30, "Full-Back", "Pressing Full-Back, Full-Back"),
-            _s("DM", 36, 43, "Defensive Midfielder, Half-Back",
-               "Defensive Midfielder, Screening Defensive Midfielder"),
-            _s("DM", 64, 43, "Deep-Lying Playmaker, Defensive Midfielder", "Pressing Defensive Midfielder"),
-            _s("AML", 13, 66, "Winger, Inside Forward, Wide Forward", "Winger, Tracking Winger"),
-            _s("AMC", 50, 66, "Attacking Midfielder, Advanced Playmaker, Free Role",
-               "Attacking Midfielder, Tracking Attacking Midfielder"),
-            _s("AMR", 87, 66, "Winger, Inside Winger, Half-Space Winger", "Tracking Winger, Winger"),
-            _s("ST", 50, 87, _GOAL + ", Second Striker", "Centre Forward, Tracking Centre Forward"),
-        ),
-    ),
-    Formation(
-        "433", "4-3-3",
-        "Üçlü orta sahanın önünde iki kanat ve tek forvetle sahayı enine açan diziliş.",
-        (
-            _s("GK", 50, 6, "Goalkeeper, Ball-Playing Goalkeeper", "Goalkeeper, Sweeper Keeper"),
-            _s("DL", 11, 30, "Full-Back, Inside Full-Back", "Full-Back, Pressing Full-Back"),
-            _s("DC", 36, 23, _CB_PASS, _STOP), _s("DC", 64, 23, _CB_PASS, _COVER),
-            _s("DR", 89, 30, "Full-Back", "Full-Back, Pressing Full-Back"),
-            _s("DM", 50, 40, "Defensive Midfielder, Deep-Lying Playmaker, Half-Back",
-               "Defensive Midfielder, Screening Defensive Midfielder"),
-            _s("MC", 30, 55, "Central Midfielder, Box-to-Box Midfielder, Box-to-Box Playmaker",
-               "Central Midfielder, Pressing Central Midfielder"),
-            _s("MC", 70, 55, "Midfield Playmaker, Channel Midfielder",
-               "Central Midfielder, Wide-Covering Central Midfielder"),
-            _s("AML", 13, 74, "Winger, Wide Forward, Inside Forward", "Winger, Wide Outlet Winger"),
-            _s("AMR", 87, 74, "Winger, Inside Winger, Wide Playmaker", "Winger, Tracking Winger"),
-            _s("ST", 50, 87, _GOAL + ", False Nine, Deep-Lying Forward, Target Forward", "Centre Forward, Tracking Centre Forward"),
-        ),
-    ),
-    Formation(
-        "442", "4-4-2",
-        "İki dörtlü hat ve çift forvetten oluşan, iki yönde de dengeli diziliş.",
-        (
-            _s("GK", 50, 6, "Goalkeeper, No-Nonsense Goalkeeper", "Goalkeeper, Line-Holding Keeper"),
-            _s("DL", 11, 30, "Full-Back", "Full-Back, Holding Full-Back"),
-            _s("DC", 36, 23, _CB_DIRECT, _STOP), _s("DC", 64, 23, _CB_DIRECT, _COVER),
-            _s("DR", 89, 30, "Full-Back", "Full-Back, Holding Full-Back"),
-            _s("ML", 12, 58, "Wide Midfielder", "Wide Midfielder, Wide Outlet Midfielder"),
-            _s("MC", 37, 50, "Central Midfielder", "Screening Central Midfielder, Central Midfielder"),
-            _s("MC", 63, 50, "Box-to-Box Midfielder, Midfield Playmaker, Box-to-Box Playmaker",
-               "Central Midfielder, Pressing Central Midfielder"),
-            _s("MR", 88, 58, "Wide Midfielder, Wide Central Midfielder", "Wide Midfielder, Tracking Wide Midfielder"),
-            _s("ST", 34, 84, "Target Forward, Deep-Lying Forward", "Centre Forward, Tracking Centre Forward"),
-            _s("ST", 66, 84, _GOAL, "Central Outlet Centre Forward, Splitting Outlet Centre Forward"),
-        ),
-    ),
-    Formation(
-        "352", "3-5-2",
-        "Genişliği kanat beklerden alan, merkezde üç stoper ve üç orta sahayla sayı üstünlüğü kuran diziliş.",
-        (
-            _s("GK", 50, 6, "Goalkeeper, Ball-Playing Goalkeeper", "Goalkeeper, Sweeper Keeper"),
-            _s("DC", 22, 24, "Centre-Back, Wide Centre-Back", _STOP),
-            _s("DC", 50, 21, _CB_PASS, _COVER),
-            _s("DC", 78, 24, "Centre-Back, Wide Centre-Back, Overlapping Centre-Back", _STOP),
-            _s("WBL", 11, 52, "Wing-Back, Inside Wing-Back, Playmaking Wing-Back", "Wing-Back, Holding Wing-Back"),
-            _s("WBR", 89, 52, "Wing-Back, Advanced Wing-Back", "Wing-Back, Pressing Wing-Back"),
-            _s("DM", 50, 40, "Defensive Midfielder, Deep-Lying Playmaker, Half-Back",
-               "Defensive Midfielder, Screening Defensive Midfielder"),
-            _s("MC", 32, 63, "Central Midfielder, Box-to-Box Midfielder",
-               "Central Midfielder, Pressing Central Midfielder"),
-            _s("MC", 68, 63, "Midfield Playmaker, Channel Midfielder, Box-to-Box Playmaker",
-               "Central Midfielder, Wide-Covering Central Midfielder"),
-            _s("ST", 34, 86, "Target Forward, Deep-Lying Forward, False Nine", "Centre Forward, Tracking Centre Forward"),
-            _s("ST", 66, 86, _GOAL, "Centre Forward, Splitting Outlet Centre Forward"),
-        ),
-    ),
-    Formation(
-        "5212", "5-2-1-2",
-        "Beşli savunmanın önünde ofansif orta saha ve çift forvetle çıkan diziliş.",
-        (
-            _s("GK", 50, 6, "Goalkeeper, No-Nonsense Goalkeeper", "Goalkeeper, Line-Holding Keeper"),
-            _s("DL", 9, 37, "Full-Back", "Holding Full-Back, Full-Back"),
-            _s("DC", 27, 22, _CB_DIRECT, _STOP), _s("DC", 50, 22, _CB_DIRECT, _COVER),
-            _s("DC", 73, 22, _CB_DIRECT, _STOP),
-            _s("DR", 91, 37, "Full-Back", "Holding Full-Back, Full-Back"),
-            _s("MC", 35, 48, "Central Midfielder", "Screening Central Midfielder, Central Midfielder"),
-            _s("MC", 65, 48, "Midfield Playmaker, Box-to-Box Midfielder",
-               "Central Midfielder, Wide-Covering Central Midfielder"),
-            _s("AMC", 50, 67, "Attacking Midfielder, Advanced Playmaker, Free Role",
-               "Central Outlet Attacking Midfielder, Attacking Midfielder"),
-            _s("ST", 32, 85, "Target Forward, Deep-Lying Forward", "Centre Forward, Central Outlet Centre Forward"),
-            _s("ST", 68, 85, _GOAL, "Splitting Outlet Centre Forward, Centre Forward"),
-        ),
-    ),
-    Formation(
-        "442d", "4-4-2 Dar Baklava",
-        "Orta sahada dört oyuncuyla merkezi kalabalık tutan, genişliği beklerden alan çift forvetli diziliş.",
-        (
-            _s("GK", 50, 6, "Goalkeeper, Ball-Playing Goalkeeper", "Goalkeeper, Sweeper Keeper"),
-            _s("DL", 11, 32, "Full-Back", "Full-Back, Pressing Full-Back"),
-            _s("DC", 36, 23, _CB_PASS, _STOP), _s("DC", 64, 23, _CB_PASS, _COVER),
-            _s("DR", 89, 32, "Full-Back", "Full-Back, Pressing Full-Back"),
-            _s("DM", 50, 38, "Defensive Midfielder, Deep-Lying Playmaker, Half-Back",
-               "Defensive Midfielder, Screening Defensive Midfielder"),
-            _s("MC", 25, 52, "Central Midfielder, Box-to-Box Midfielder, Box-to-Box Playmaker",
-               "Wide-Covering Central Midfielder, Central Midfielder"),
-            _s("MC", 75, 52, "Midfield Playmaker, Channel Midfielder, Central Midfielder",
-               "Wide-Covering Central Midfielder, Central Midfielder"),
-            _s("AMC", 50, 66, "Attacking Midfielder, Advanced Playmaker, Free Role",
-               "Attacking Midfielder, Tracking Attacking Midfielder"),
-            _s("ST", 32, 85, "Target Forward, Deep-Lying Forward, False Nine",
-               "Centre Forward, Tracking Centre Forward"),
-            _s("ST", 68, 85, _GOAL, "Centre Forward, Splitting Outlet Centre Forward"),
-        ),
-    ),
-    Formation(
-        "424", "4-2-4",
-        "İki kanat ve iki forvetle rakip savunmayı bire birde bırakan, en ofansif diziliş.",
-        (
-            _s("GK", 50, 6, "Goalkeeper, Ball-Playing Goalkeeper", "Goalkeeper, Sweeper Keeper"),
-            _s("DL", 11, 30, "Full-Back, Inside Full-Back", "Full-Back, Pressing Full-Back"),
-            _s("DC", 36, 23, _CB_PASS, _STOP), _s("DC", 64, 23, _CB_PASS, _COVER),
-            _s("DR", 89, 30, "Full-Back", "Full-Back, Pressing Full-Back"),
-            _s("DM", 36, 43, "Defensive Midfielder, Half-Back",
-               "Defensive Midfielder, Screening Defensive Midfielder"),
-            _s("DM", 64, 43, "Deep-Lying Playmaker, Defensive Midfielder",
-               "Defensive Midfielder, Pressing Defensive Midfielder"),
-            _s("AML", 12, 66, "Winger, Wide Forward, Inside Forward", "Winger, Tracking Winger"),
-            _s("AMR", 88, 66, "Winger, Inside Winger, Wide Forward", "Winger, Tracking Winger"),
-            _s("ST", 34, 85, "Target Forward, Deep-Lying Forward, Second Striker",
-               "Centre Forward, Tracking Centre Forward"),
-            _s("ST", 66, 85, _GOAL, "Centre Forward, Splitting Outlet Centre Forward"),
-        ),
-    ),
-    Formation(
-        "532", "5-3-2",
-        "Beşli savunmanın önünde üçlü merkez ve çift forvet bulunan diziliş.",
-        (
-            _s("GK", 50, 6, "Goalkeeper, No-Nonsense Goalkeeper", "Goalkeeper, Line-Holding Keeper"),
-            _s("DL", 9, 37, "Full-Back", "Full-Back, Holding Full-Back"),
-            _s("DC", 27, 22, _CB_DIRECT, _STOP), _s("DC", 50, 22, _CB_PASS, _COVER),
-            _s("DC", 73, 22, _CB_DIRECT, _STOP),
-            _s("DR", 91, 37, "Full-Back", "Full-Back, Holding Full-Back"),
-            _s("MC", 26, 55, "Box-to-Box Midfielder, Central Midfielder",
-               "Wide-Covering Central Midfielder, Central Midfielder"),
-            _s("MC", 50, 48, "Central Midfielder, Midfield Playmaker",
-               "Screening Central Midfielder, Central Midfielder"),
-            _s("MC", 74, 55, "Channel Midfielder, Box-to-Box Playmaker, Central Midfielder",
-               "Wide-Covering Central Midfielder, Central Midfielder"),
-            _s("ST", 32, 85, "Target Forward, Deep-Lying Forward", "Centre Forward, Central Outlet Centre Forward"),
-            _s("ST", 68, 85, _GOAL, "Splitting Outlet Centre Forward, Centre Forward"),
-        ),
-    ),
+    _formation("424", "4-2-4 DOS Geniş", "4-2-4 DM Wide",
+               "iki defansif orta sahanın önünde iki kanat ve iki forvet", f"{_FOUR} DM DM AML AMR ST ST"),
+    _formation("433", "4-3-3 DOS Geniş", "4-3-3 DM Wide",
+               "bir defansif ve iki merkez orta sahanın önünde iki kanat ve tek forvet", f"{_FOUR} DM MC MC AML AMR ST"),
+    _formation("4231", "4-2-3-1 DOS Geniş", "4-2-3-1 DM Wide",
+               "iki defansif orta sahanın önünde üç ofansif oyuncu ve tek forvet", f"{_FOUR} DM DM AML AMC AMR ST"),
+    _formation("4222", "4-2-2-2 DOS Geniş", "4-2-2-2 DM Wide",
+               "iki defansif orta saha, iki kenar orta saha ve çift forvet", f"{_FOUR} DM DM ML MR ST ST"),
+    _formation("4411", "4-4-1-1 2 DOS", "4-4-1-1 2 DM",
+               "iki defansif ve iki kenar orta sahanın önünde bir ofansif orta saha ve tek forvet",
+               f"{_FOUR} DM DM ML MR AMC ST"),
+    _formation("5122", "5-1-2-2 DOS KB", "5-1-2-2 DM WB",
+               "üç stoper, iki kanat bek, üçlü merkez ve çift forvet", f"{_FIVE} DM MC MC ST ST"),
+    _formation("4141", "4-1-4-1 DOS", "4-1-4-1 DM",
+               "bir defansif orta sahanın önünde dörtlü orta saha ve tek forvet", f"{_FOUR} DM ML MC MC MR ST"),
+    _formation("343", "3-4-3 DOS Geniş", "3-4-3 DM Wide",
+               "üç stoper, iki kanat bek, iki defansif orta saha, iki kanat ve tek forvet", f"{_FIVE} DM DM AML AMR ST"),
+    _formation("343n", "3-4-3 DOS Dar", "3-4-3 DM Narrow",
+               "üç stoper, iki kanat bek, iki defansif orta saha, iki ofansif orta saha ve tek forvet",
+               f"{_FIVE} DM DM AMC AMC ST"),
+    _formation("5212", "5-2-1-2 DOS KB", "5-2-1-2 DM WB",
+               "üç stoper, iki kanat bek, iki defansif orta saha, bir ofansif orta saha ve çift forvet",
+               f"{_FIVE} DM DM AMC ST ST"),
+    _formation("442d", "4-4-2 Baklava Dar", "4-4-2 Diamond Narrow",
+               "merkezde baklava biçiminde dört oyuncu ve çift forvet", f"{_FOUR} DM MC MC AMC ST ST"),
+    _formation("4321", "4-3-2-1 DOS Dar", "4-3-2-1 DM Narrow",
+               "üçlü merkezin önünde iki ofansif orta saha ve tek forvet", f"{_FOUR} DM MC MC AMC AMC ST", wide_pair=True),
+    _formation("4222n", "4-2-2-2 OOS Dar", "4-2-2-2 AM Narrow",
+               "iki defansif orta saha, içeride oynayan iki ofansif orta saha ve çift forvet",
+               f"{_FOUR} DM DM AMC AMC ST ST", wide_pair=True),
+    _formation("3241", "3-2-4-1", "3-2-4-1",
+               "üç stoper, iki defansif orta saha, dört ofansif oyuncu ve tek forvet",
+               "GK DC DC DC DM DM AML AMC AMC AMR ST"),
 )
+BY_KEY: dict[str, Formation] = {f.key: f for f in FORMATIONS}
+IP_FORMATIONS = ("3241", "4222n", "4231", "433", "442d", "424", "4222", "4321", "5212", "343n", "343", "5122")
+OOP_FORMATIONS = ("4222", "4411", "4141", "442d", "4321", "433", "5212", "343n", "343", "5122")
 
 
 @dataclass(frozen=True)
@@ -464,63 +383,140 @@ class PlayStyle:
     approach: str  # Plan B'nin farklı bir yaklaşım getirmesi için
     mentality: int  # oyundaki varsayılan zihniyet: 0 Çok Savunmacı ... 6 Yüklen
     needs: dict[str, float]  # sistemin dayandığı takım metrikleri ve önem katsayıları
-    shapes: dict[str, float]  # oynanabildiği dizilişler -> dizilişe yakışma payı
+    ip: tuple[str, ...]  # topa sahipken dizilişleri, ilki oyunun varsayılanı
+    oop: tuple[str, ...]  # top rakipteyken dizilişleri, ilki oyunun varsayılanı
     base: dict[str, str]  # talimat şablonu
     core: frozenset[str]  # sistemi o sistem yapan talimatlar; kadro verisi bunları değiştirmez
 
 
 def _style(name: str, english: str, summary: str, approach: str, mentality: int, needs: dict[str, float],
-           shapes: dict[str, float], base: str, core: str) -> PlayStyle:
-    return PlayStyle(name, english, summary, approach, mentality, needs, shapes,
+           ip: str, oop: str, base: str, core: str) -> PlayStyle:
+    return PlayStyle(name, english, summary, approach, mentality, needs, tuple(ip.split()), tuple(oop.split()),
                      dict(item.split("=") for item in base.split()), frozenset(core.split()))
 
 
 # Adlar ve açıklamalar oyundaki ekrandan. Varsayılan zihniyet ve talimatlar https://allthings.how/fm27-how-tactics-work/
-# sayfasındaki FM27 değerleridir; orada geçmeyenler, `needs` ve `shapes` bu projenin varsayımıdır.
+# sayfasındaki FM27 değerleridir; orada geçmeyenler ve `needs` bu projenin varsayımıdır. Dizilişlerde ilk üçü oyunun
+# o sistem için "Önerilen" sekmesidir; sonrakiler "Hepsi" sekmesinde olup sistemle uyuşanlardır.
+SUGGESTED = 3
 PLAY_STYLES: tuple[PlayStyle, ...] = (
     _style("Topa Sahip Ol", "Control Possession", "Maçın kontrolünü eline alan, sabırlı hücum anlayışı.", "Pas", 4,
-           {"technique": 3, "mentality": 2, "defending": 1}, {"433": 1, "4231": 0, "352": 0.5, "442d": 0},
+           {"technique": 3, "mentality": 2, "defending": 1}, "433 4231 343 3241 4321", "433 4222 4141 343n",
            "passing=short tempo=low build_up=short patience=box won=hold lost=press gk_target=short goal_kicks=short "
            "engage=mid line=high", "passing tempo build_up"),
     _style("Gegenpress", "Gegenpress", "Yoğun ve agresif presle topu geri kazanıp hızlı ve baskın hücuma çıkan sistem.",
-           "Baskı", 3, {"work": 3, "pace": 2, "mentality": 1}, {"4231": 1, "433": 0.5, "442d": 0, "424": 0},
+           "Baskı", 3, {"work": 3, "pace": 2, "mentality": 1}, "433 4231 424 4222n 442d", "433 4222 4141 4411 442d",
            "tempo=high width=narrow build_up=short lost=press won=counter gk_target=short goal_kicks=short engage=high "
            "line=high press=more offside=trap", "tempo lost won engage press"),
     _style("Tiki-Taka", "Tiki-Taka", "Rakibe top göstermeyen, karmaşık pas bağlantılarına dayanan sistem.", "Pas", 4,
-           {"technique": 3, "creativity": 2, "mentality": 1}, {"433": 0.5, "4231": 0},
+           {"technique": 3, "creativity": 2, "mentality": 1}, "433 4231 343 3241 4321", "433 4222 4141 343n",
            "passing=short build_up=short patience=box cross=low reception=feet gk_target=short goal_kicks=short "
            "gk_speed=fast lost=press engage=high line=high", "passing build_up patience cross reception"),
     _style("Dikey Tiki-Taka", "Vertical Tiki-Taka", "Topa sahip olmayı hedefleyen, dar alanda hücum eden sistem.", "Pas",
-           3, {"technique": 3, "creativity": 1, "work": 1, "finishing": 1}, {"442d": 1, "4231": 0, "433": 0, "352": 0},
+           3, {"technique": 3, "creativity": 1, "work": 1, "finishing": 1}, "433 442d 4231 4321 4222n", "433 4222 4141 442d",
            "passing=short width=narrow build_up=short patience=box focus=middle reception=feet lost=press "
            "gk_target=short goal_kicks=short engage=mid line=standard", "passing width build_up patience focus reception"),
     _style("Kanat Oyunu", "Wing Play", "Oyuncuları geniş alana yayıp ceza sahasına bol orta açan sistem.", "Kanat", 3,
-           {"creativity": 3, "aerial": 2, "pace": 2}, {"424": 1, "442": 0.5, "433": 0.5, "352": 0.5, "4231": 0},
+           {"creativity": 3, "aerial": 2, "pace": 2}, "424 433 4231", "4222 4411 5122 4141",
            "passing=direct tempo=high width=wide patience=early focus=flanks gk_target=mixed goal_kicks=mixed "
            "engage=mid", "passing width patience focus"),
     _style("Uzun Top", "Route One", "Topu bir an önce hücum bölgesine gönderip rakibin presiyle uğraşmayan sistem.",
            "Direkt", 3, {"aerial": 3, "finishing": 2, "defending": 1},
-           {"424": 0, "442": 0.5, "532": 0, "5212": 0.5},
+           "424 433 5122 4222", "4222 4411 5122",
            "passing=direct build_up=direct patience=early set_piece=yes freedom=less gk_target=long goal_kicks=long "
            "lost=regroup engage=mid", "passing build_up patience set_piece freedom gk_target goal_kicks"),
     _style("Akıcı Kontra Atak", "Fluid Counter-Attack", "Rakibin baskısına direnip akıcı ve yaratıcı kontrataklara çıkan "
            "sistem.", "Kontra", 2, {"pace": 3, "creativity": 2, "technique": 1},
-           {"433": 0.5, "4231": 0.5, "442d": 0, "352": 0, "5212": 0, "532": 0},
+           "433 4231 343n 4321", "433 4222 4141 343n 4411",
            "passing=short tempo=high reception=space won=counter gk_target=short goal_kicks=short gk_speed=fast "
            "freedom=more engage=mid line=low", "tempo reception won line"),
     _style("Hızlı Kontra Atak", "Direct Counter-Attack", "Rakibin baskısına direnip direkt, dikine ve organize "
            "kontrataklara çıkan sistem.", "Kontra", 2, {"pace": 3, "finishing": 2, "work": 1},
-           {"442": 1, "424": 0, "5212": 0.5, "532": 0.5, "352": 0},
+           "4222 433 343 5122", "4222 4411 5122 5212",
            "passing=direct tempo=high reception=space build_up=direct won=counter gk_target=mixed goal_kicks=mixed "
            "gk_speed=fast lost=regroup engage=mid", "passing tempo reception build_up won"),
     _style("Catenaccio", "Catenaccio", "Rakibin hücumdaki etkinliğini kısıtlayan, merkezde 3 savunmacıyla oynanan sistem.",
-           "Savunma", 1, {"defending": 3, "mentality": 2, "aerial": 1}, {"532": 1, "5212": 1, "352": 0},
+           "Savunma", 1, {"defending": 3, "mentality": 2, "aerial": 1}, "343 5212 343n 5122", "343 343n 433 5212 5122",
            "passing=direct tempo=low build_up=direct set_piece=yes freedom=less gk_target=mixed goal_kicks=mixed "
            "gk_speed=slow lost=regroup engage=low line=low press=less offside=drop",
            "passing tempo build_up set_piece freedom engage line press"),
     _style("Kaleye Otobüs Çek", "Park the Bus", "Rakibin hücumdaki etkinliğini derinde ve organize savunmayla kısıtlayan "
-           "sistem.", "Savunma", 1, {"defending": 3, "goalkeeping": 2, "aerial": 1}, {"442": 0, "532": 0, "5212": 0},
+           "sistem.", "Savunma", 1, {"defending": 3, "goalkeeping": 2, "aerial": 1}, "4222 343 433", "4222 4411 5122",
            "passing=direct reception=space build_up=direct patience=early set_piece=yes gk_target=long goal_kicks=long "
            "lost=regroup engage=low line=low press=less offside=drop",
            "passing reception build_up set_piece engage line press"),
 )
+
+
+# --- Rol seçenekleri ----------------------------------------------------------------
+def role_menus(formation: Formation, phase: str, system: PlayStyle) -> tuple[tuple[str, ...], ...]:
+    """Dizilişin her yerinde denenecek roller. Yan yana oynayan ikililerden biri tutar, diğeri çıkar; pres, derin
+    savunma ve kontra rolleri yalnızca sistemin talimatları bunu istiyorsa listeye girer."""
+    base = system.base
+    menus = (_ip_menus if phase == IP else _oop_menus)(formation, base)
+    seen: dict[str, int] = {}
+    result = []
+    for slot in formation.slots:
+        options = menus[slot.position]
+        result.append(tuple(options[seen.get(slot.position, 0) % len(options)].split(", ")))
+        seen[slot.position] = seen.get(slot.position, 0) + 1
+    return tuple(result)
+
+
+def _ip_menus(formation: Formation, base: dict[str, str]) -> dict[str, tuple[str, ...]]:
+    direct, short = base.get("build_up") == "direct", base.get("passing") == "short"
+    full_back = "Full-Back" if base.get("line") == "low" else "Full-Back, Wing-Back"
+    centre_back = "Centre-Back, " + ("No-Nonsense Centre-Back" if direct else "Ball-Playing Centre-Back")
+    wide_back = "Centre-Back, Wide Centre-Back"
+    hugging = base.get("width") == "wide"
+    wing = "Winger, Wide Forward" + ("" if hugging else ", Inside Forward, Inside Winger, Wide Playmaker")
+    side_midfield = "Wide Midfielder, Winger" + ("" if hugging else ", Inside Winger, Wide Playmaker")
+    half_back = ", Half-Back" if formation.count("DC") == 2 else ""
+    reference = "Deep-Lying Forward" + (", False Nine" if short else ", Target Forward")
+    runner = "Centre Forward, Poacher, Channel Forward"
+    return {
+        "GK": ("Goalkeeper, " + ("No-Nonsense Goalkeeper" if direct else "Ball-Playing Goalkeeper"),),
+        "DC": (centre_back, centre_back + (", Advanced Centre-Back" if short else "")) if formation.count("DC") == 2 else (wide_back, centre_back, f"{wide_back}, Overlapping Centre-Back"),
+        "DL": (full_back + (", Inside Full-Back, Inside Wing-Back, Playmaking Wing-Back" if short else ""),), "DR": (full_back,),
+        "WBL": ("Wing-Back, Inside Wing-Back, Playmaking Wing-Back" if short else "Wing-Back, Advanced Wing-Back",),
+        "WBR": ("Wing-Back, Advanced Wing-Back",),
+        "DM": (f"Defensive Midfielder, Deep-Lying Playmaker{half_back}",) if formation.count("DM") == 1
+              else (f"Defensive Midfielder{half_back}",
+                    "Deep-Lying Playmaker, Defensive Midfielder, Box-to-Box Midfielder, Box-to-Box Playmaker"),
+        "MC": ("Central Midfielder, Channel Midfielder" + ("" if formation.count("AML", "ML") else ", Wide Central Midfielder"),
+               "Midfield Playmaker, Advanced Playmaker, Attacking Midfielder, Central Midfielder"),
+        "ML": (side_midfield,), "MR": (side_midfield,),
+        "AML": (wing,), "AMR": (wing,),
+        "AMC": ("Attacking Midfielder, Advanced Playmaker, Free Role, Second Striker",) if formation.count("AMC") == 1
+               else ("Attacking Midfielder, Second Striker, Channel Midfielder", "Advanced Playmaker, Free Role"),
+        "ST": (f"{runner}, {reference}",) if formation.count("ST") == 1
+              else (reference, runner),
+    }
+
+
+def _oop_menus(formation: Formation, base: dict[str, str]) -> dict[str, tuple[str, ...]]:
+    press, deep = base.get("lost") == "press", base.get("line") == "low"
+    counter = base.get("won") == "counter" or deep
+    stop, cover = "Centre-Back, Stopping Centre-Back", "Centre-Back, Covering Centre-Back"
+    side = "Pressing" if press else "Holding"
+    lone_striker = "Centre Forward, " + ("Tracking Centre Forward" if press or not counter else "Central Outlet Centre Forward")
+    return {
+        "GK": ("Goalkeeper, " + ("Line-Holding Keeper" if deep else "Sweeper Keeper"),),
+        "DC": (stop, cover) if formation.count("DC") == 2 else (stop, cover, stop),
+        "DL": (f"Full-Back, {side} Full-Back",), "DR": (f"Full-Back, {side} Full-Back",),
+        "WBL": (f"Wing-Back, {side} Wing-Back",), "WBR": (f"Wing-Back, {side} Wing-Back",),
+        "DM": ("Defensive Midfielder, Screening Defensive Midfielder" + (", Dropping Defensive Midfielder" if deep else ""),
+               "Defensive Midfielder, " + ("Pressing" if press else "Wide-Covering") + " Defensive Midfielder"),
+        "MC": ("Central Midfielder, " + ("Pressing" if press else "Screening") + " Central Midfielder",
+               "Central Midfielder, Wide-Covering Central Midfielder"),
+        "ML": ("Wide Midfielder, " + ("Wide Outlet Midfielder" if counter else "Tracking Wide Midfielder"),),
+        "MR": ("Wide Midfielder, Tracking Wide Midfielder",),
+        "AML": ("Winger, " + ("Wide Outlet Winger, Inverting Outlet Winger" if counter else "Tracking Winger"),),
+        "AMR": ("Winger, Tracking Winger",),
+        "AMC": ("Attacking Midfielder, " + ("Central Outlet Attacking Midfielder" if counter and not press
+                                            else "Tracking Attacking Midfielder"),
+                "Attacking Midfielder, Splitting Outlet Attacking Midfielder"),
+        "ST": (lone_striker,) if formation.count("ST") == 1
+              else ("Centre Forward, Tracking Centre Forward",
+                    "Centre Forward, Splitting Outlet Centre Forward, Central Outlet Centre Forward"),
+    }

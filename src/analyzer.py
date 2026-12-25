@@ -1,7 +1,7 @@
 """Oyuncu rol puanları ve takım profili."""
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 import pandas as pd
@@ -90,7 +90,7 @@ class RolePair:
 def role_score(player: Mapping, role_name: str, phase: str, position: str) -> float:
     """0-100 uygunluk: ağırlıklı özellik ortalaması / 20, mevki aşinalığı ve ayak ile çarpılmış."""
     role = ROLES[role_name]
-    weights = role.weights(phase)
+    weights = role.weights(phase, position)
     known = {a: w for a, w in weights.items() if player[a] > 0}
     if sum(known.values()) < MIN_COVERAGE * sum(weights.values()):
         return 0.0
@@ -99,11 +99,10 @@ def role_score(player: Mapping, role_name: str, phase: str, position: str) -> fl
     return min(score, 100.0)
 
 
-def best_pair(player: Mapping, position: str, ip: Iterable[str] = (), oop: Iterable[str] = ()) -> RolePair:
-    """Verilen (yoksa mevkideki tüm) roller içinden her faz için en iyi rolü seçer."""
+def best_pair(player: Mapping, position: str) -> RolePair:
+    """Mevkide seçilebilen roller içinden her faz için en iyisini seçer."""
     scored = [
-        max((role_score(player, r, phase, position), r) for r in (options or roles_for(position, phase)))
-        for phase, options in ((IP, ip), (OOP, oop))
+        max((role_score(player, role, phase, position), role) for role in roles_for(position, phase)) for phase in (IP, OOP)
     ]
     share = ip_share(position)
     total = share * scored[0][0] + (1 - share) * scored[1][0]

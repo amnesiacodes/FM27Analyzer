@@ -118,27 +118,25 @@ def show_summary(squad: pd.DataFrame, rated: pd.DataFrame, profile) -> None:
 def lineup_table(tactic: Tactic) -> pd.DataFrame:
     return pd.DataFrame(
         [
-            {"Mevki": a.position_label, "Oyuncu": a.player if a.natural else f"{a.player} *", "Uyum": a.score}
-            for a in tactic.lineup
-        ]
-    )
-
-
-def roles_table(tactic: Tactic) -> pd.DataFrame:
-    return pd.DataFrame(
-        [
-            {"Oyuncu": a.player, IN_POSSESSION: ROLES[a.ip_role].label, OUT_OF_POSSESSION: ROLES[a.oop_role].label}
+            {
+                "Oyuncu": a.player if a.natural else f"{a.player} *",
+                f"{IN_POSSESSION} yeri": a.position_label, f"{IN_POSSESSION} rolü": ROLES[a.ip_role].label,
+                f"{OUT_OF_POSSESSION} yeri": a.oop_label, f"{OUT_OF_POSSESSION} rolü": ROLES[a.oop_role].label,
+                "Uyum": a.score,
+            }
             for a in tactic.lineup
         ]
     )
 
 
 def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...]) -> None:
-    formation = tactic.formation
-    st.subheader(f"{formation.shape} {tactic.system.name}")
+    st.subheader(tactic.system.name)
+    st.caption("Oyundaki Yeni Taktik Oluştur ekranının üç adımı ve ardından seçeceğin zihniyet:")
     with st.container(border=True):
         for label, value, english, reason in (
-            ("Oyun Sistemi", tactic.system.name, tactic.system.english, f"{tactic.system.summary} {tactic.system_reason}"),
+            ("1. Oyun Sistemi", tactic.system.name, tactic.system.english, f"{tactic.system.summary} {tactic.system_reason}"),
+            ("2. Diziliş - Topa Sahipken", tactic.formation.name, tactic.formation.english, tactic.formation_reason),
+            ("3. Diziliş - Top Rakipteyken", tactic.oop_formation.name, tactic.oop_formation.english, tactic.oop_reason),
             ("Zihniyet", tactic.mentality.value, tactic.mentality.english, tactic.mentality.reason),
         ):
             badge, why = st.columns([2, 3], vertical_alignment="center")
@@ -150,30 +148,25 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
     cols[2].metric("Sisteme uygunluk", f"%{tactic.style_score:.0f}")
     cols[3].metric("Yedek kalitesi", f"%{tactic.depth_score:.0f}")
     cols[4].metric("Kadro derinliği", f"{tactic.depth_bonus:+.1f} puan",
-                   help="Bu dizilişin kullandığı mevkilerde ilk 11 seviyesinde kaç oyuncun olduğuna göre eklenen ya da "
+                   help="Topa sahipkenki dizilişin kullandığı mevkilerde ilk 11 seviyesinde kaç oyuncun olduğuna göre eklenen ya da "
                         "düşülen puan. Toplam uyuma dahildir.")
     st.info(f"**Neden bu taktik?** {plain(tactic.rationale)}")
 
-    left, right = st.columns(2)
-    with left:
-        png = tactic_png(tactic, title, raw, excluded)
-        st.image(png, width="stretch")
-        st.download_button("Haritayı PNG indir", png, f"{title}_{formation.shape}.png".replace(" ", "_"), "image/png",
-                           key=f"png-{title}")
-    with right:
-        st.markdown("**İlk 11**")
-        table = lineup_table(tactic)
-        st.dataframe(table, hide_index=True, width="stretch", height=422, column_config={"Uyum": SCORE})
-        if not all(a.natural for a in tactic.lineup):
-            st.caption("* Doğal mevkisi dışında oynuyor; puanı buna göre düşürüldü.")
-        st.markdown("**Oyunda seçeceğin roller**")
-        st.dataframe(roles_table(tactic), hide_index=True, width="stretch", height=422)
-        with st.expander("Yedekler"):
-            st.dataframe(
-                pd.DataFrame([{"Mevki": a.position_label, "Oyuncu": a.player, "Rol": ROLES[a.ip_role].label, "Uyum": a.score}
-                              for a in tactic.bench]),
-                hide_index=True, width="stretch", column_config={"Uyum": SCORE},
-            )
+    png = tactic_png(tactic, title, raw, excluded)
+    st.image(png, width="stretch")
+    st.download_button("Haritayı PNG indir", png, f"{title}_{tactic.system.name}.png".replace(" ", "_"), "image/png",
+                       key=f"png-{title}")
+
+    st.markdown("**İlk 11 ve oyunda seçeceğin roller**")
+    st.dataframe(lineup_table(tactic), hide_index=True, width="stretch", height=422, column_config={"Uyum": SCORE})
+    if not all(a.natural for a in tactic.lineup):
+        st.caption("* En az bir fazda doğal mevkisi dışında oynuyor; puanı buna göre düşürüldü.")
+    with st.expander("Yedekler"):
+        st.dataframe(
+            pd.DataFrame([{"Mevki": a.position_label, "Oyuncu": a.player, "Rol": ROLES[a.ip_role].label, "Uyum": a.score}
+                          for a in tactic.bench]),
+            hide_index=True, width="stretch", column_config={"Uyum": SCORE},
+        )
 
     st.markdown("**Takım Talimatları**")
     for column, phase in zip(st.columns(3), (IN_POSSESSION, TRANSITION, OUT_OF_POSSESSION)):

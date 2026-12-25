@@ -12,9 +12,13 @@ from src import parser
 from src.analyzer import best_pair, role_score, team_profile, zone_depth
 from src.exports import latest_export
 from src.parser import ATTRIBUTES, MissingAttributesError, SquadParseError, parse_positions, parse_squad, to_attribute
-from src.roles_config import FORMATIONS, IP, OOP, ROLES, TURKISH, roles_for
-from src.tactic_engine import choose_tactics, evaluate
+from src.roles_config import (
+    BY_KEY, IP, IP_FORMATIONS, OOP, OOP_FORMATIONS, PLAY_STYLES, ROLE_GROUP, ROLES, TURKISH, role_menus, roles_for,
+)
+from src.tactic_engine import choose_tactics
 from src.visualizer import draw_tactic, short_role
+
+from .squads import best_tactics
 
 ROOT = Path(__file__).parent.parent
 SAMPLE = ROOT / "data" / "sample_squad.html"
@@ -131,23 +135,17 @@ def test_real_turkish_fm27_headers():
 
 
 def test_roles_match_the_fm27_list():
-    assert len(ROLES) == 68
+    assert len(ROLES) == 67 and set(TURKISH) == set(ROLES)
     count = lambda phase: sum(phase in r.phases for r in ROLES.values())  # noqa: E731
-    assert (count(IP), count(OOP)) == (42, 36)
-    assert all(set(r.weights(p)) <= set(ATTRIBUTES) and len(r.key) == 3 for r in ROLES.values() for p in r.phases)
+    assert (count(IP), count(OOP)) == (41, 36)
+    assert all(len(r.key) == 3 for r in ROLES.values())
+    for position in ROLE_GROUP:
+        assert all(set(ROLES[r].weights(p, position)) <= set(ATTRIBUTES) for p in (IP, OOP) for r in roles_for(position, p))
 
 
 def test_every_role_has_a_unique_turkish_name():
     assert set(TURKISH) == set(ROLES) and len(set(TURKISH.values())) == len(TURKISH)
     assert ROLES["Sweeper Keeper"].label == "Libero Kaleci"
-
-
-def test_slots_only_use_roles_selectable_there():
-    for formation in FORMATIONS:
-        assert len(formation.slots) == 11 and formation.slots[0].position == "GK"
-        for slot in formation.slots:
-            assert set(slot.ip) <= set(roles_for(slot.position, IP)), (formation.shape, slot)
-            assert set(slot.oop) <= set(roles_for(slot.position, OOP)), (formation.shape, slot)
 
 
 def test_score_bounds():
@@ -181,9 +179,8 @@ def test_instructions_stay_coherent(squad):
     """Yavaş stoperle ofsayt taktiği, yorgun takımla önde baskı önerilmez."""
     weak = squad.copy()
     weak[["pace", "acceleration", "work_rate", "stamina"]] = 8
-    profile = team_profile(weak)
-    for formation in FORMATIONS:
-        values = {i.name: i.value for i in evaluate(formation, weak, profile).instructions}
+    for tactic in best_tactics(weak):
+        values = {i.name: i.value for i in tactic.instructions}
         assert values["Savunma Hattı"] != "Daha Önde" and values["Savunma Hattı Hareketliliği"] != "Ofsayt Taktiği / Öne Çık"
         assert values["Pres Hattı"] != "Önde Pres" and values["Pres Şiddeti"] != "Daha Sık"
         assert values["Savunma Geçişi"] != "Karşı Pres"
@@ -196,28 +193,37 @@ def test_small_and_duplicate_squads(squad):
     assert len(choose_tactics(exact)[0].lineup) == 11
 
 
-@pytest.mark.parametrize("formation", FORMATIONS, ids=lambda f: f.shape)
-def test_labels_do_not_overlap(squad, formation):
-    long_names = squad.assign(name=[f"Maximiliano Wojciechowski{i}" for i in range(len(squad))])
-    tactic = evaluate(formation, long_names, team_profile(squad))
+def test_labels_do_not_overlap(squad):
+    """Her dizilişte, seçilebilecek en uzun isim ve rol adları aynı anda çıksa bile etiketler sığmalı."""
+    tactic = choose_tactics(squad)[0]
 
-    def longest(options):
-        return max(options, key=lambda r: len(short_role(ROLES[r].label)))
+    def longest(formation, phase):
+        menus = zip(*(role_menus(formation, phase, system) for system in PLAY_STYLES))
+        return [max((r for menu in options for r in menu), key=lambda r: len(short_role(ROLES[r].label))) for options in menus]
 
-    # Her mevkide seçilebilecek en uzun rol adları aynı anda çıksa bile sığmalı.
-    lineup = [replace(a, ip_role=longest(a.slot.ip), oop_role=longest(a.slot.oop)) for a in tactic.lineup]
-    fig = draw_tactic(replace(tactic, lineup=lineup))
+    for i, key in enumerate(IP_FORMATIONS):
+        ip, oop = BY_KEY[key], BY_KEY[OOP_FORMATIONS[i % len(OOP_FORMATIONS)]]
+        lineup = [
+            replace(a, player="Maximiliano Wojciechowski", ip_slot=s, oop_slot=t, ip_role=r, oop_role=q)
+            for a, s, t, r, q in zip(tactic.lineup, ip.slots, oop.slots, longest(ip, IP), longest(oop, OOP))
+        ]
+        _check_labels(draw_tactic(replace(tactic, formation=ip, oop_formation=oop, lineup=lineup)))
+
+
+def _check_labels(fig):
     canvas = FigureCanvasAgg(fig)
     canvas.draw()
     renderer = canvas.get_renderer()
-    ax = fig.axes[0]
-    boxes = [a.get_window_extent(renderer) for a in ax.artists if a.get_gid() == "label"]
-    circles = [p.get_window_extent(renderer) for p in ax.patches if p.get_zorder() == 3]
-    assert len(boxes) == len(circles) == 11
-    for i, box in enumerate(boxes):
-        assert box.x0 >= 0 and box.x1 <= fig.bbox.x1 and box.y0 >= 0
-        assert not any(box.overlaps(o) for o in boxes[i + 1:])
-        assert not any(box.overlaps(c) for j, c in enumerate(circles) if j != i)
+    assert len(fig.axes) == 2
+    for ax in fig.axes:
+        area = ax.get_window_extent(renderer)
+        boxes = [a.get_window_extent(renderer) for a in ax.artists if a.get_gid() == "label"]
+        circles = [p.get_window_extent(renderer) for p in ax.patches if p.get_zorder() == 3]
+        assert len(boxes) == len(circles) == 11
+        for i, box in enumerate(boxes):
+            assert box.x0 >= area.x0 - 10 and box.x1 <= area.x1 + 10 and box.y0 >= 0
+            assert not any(box.overlaps(o) for o in boxes[i + 1:])
+            assert not any(box.overlaps(c) for j, c in enumerate(circles) if j != i)
 
 
 def test_app_opens_newest_export(tmp_path, monkeypatch):
