@@ -77,6 +77,11 @@ META = {
 }
 ATTRIBUTE_GROUPS = {"Teknik": TECHNICAL, "Zihinsel": MENTAL, "Fiziksel": PHYSICAL, "Kalecilik": GOALKEEPING}
 ATTRIBUTES: list[str] = [a for group in ATTRIBUTE_GROUPS.values() for a in group]
+# Oyundaki Türkçe adları: çoğunda yazımların sonuncusu, geri kalanı FM27 oyuncu profilinden.
+ATTRIBUTE_LABELS = {key: names[-1] for group in ATTRIBUTE_GROUPS.values() for key, names in group.items()} | {
+    "corners": "Korner", "crossing": "Orta Yapma", "heading": "Kafa Vuruşu", "long_shots": "Uzaktan Şut", "long_throws": "Uzun Taç",
+    "positioning": "Pozisyon Alma", "teamwork": "Takım Oyunu", "vision": "Vizyon",
+}
 MIN_ATTRIBUTES = 15
 
 _NUMBER = re.compile(r"^\d{1,2}(?:[.,]\d+)?$")

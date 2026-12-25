@@ -95,7 +95,7 @@ def role_score(player: Mapping, role_name: str, phase: str, position: str) -> fl
     if sum(known.values()) < MIN_COVERAGE * sum(weights.values()):
         return 0.0
     score = sum(player[a] * w for a, w in known.items()) / sum(known.values()) * 5
-    score *= familiarity(player["positions"], position) * _foot_factor(player.get("foot", ""), role.foot, position)
+    score *= familiarity(player["positions"], position) * foot_factor(player.get("foot", ""), role.foot, position)
     return min(score, 100.0)
 
 
@@ -109,7 +109,7 @@ def best_pair(player: Mapping, position: str) -> RolePair:
     return RolePair(position, scored[0][1], scored[1][1], round(total, 1))
 
 
-def _foot_factor(foot: str, preference: str, position: str) -> float:
+def foot_factor(foot: str, preference: str, position: str) -> float:
     if not preference or foot not in {"L", "R"}:
         return 1.0
     same_side = foot == position[-1]

@@ -206,3 +206,14 @@ def test_app_shows_mentality_and_all_instructions():
     for setting in SETTINGS.values():
         for option in setting.options.values():
             assert sum(f":small[:gray[{option.english}]]" in re.sub(r"\\(.)", r"\1", text) for text in shown) >= 2, option
+
+
+def test_weak_positions_say_why(squad):
+    """Zayıf bölgenin nedeni, oyuncunun gerçekten düşük özelliğini ya da mevkisi dışında oynamasını söyler."""
+    weak = squad.copy()
+    weak.loc[weak["positions"].map(lambda p: "GK" in p), ["reflexes", "handling", "command_of_area"]] = 1
+    spot = next(w for t in choose_tactics(weak) for w in t.weak_spots if w.position == "Kaleci")
+    assert "(1)" in spot.reason
+    moved = squad.copy()
+    moved["positions"] = [p if "GK" in p else ["DC"] for p in moved["positions"]]
+    assert any("sıl mevki" in w.reason for w in choose_tactics(moved)[0].weak_spots)

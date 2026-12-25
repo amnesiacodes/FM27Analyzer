@@ -9,9 +9,9 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
-from .analyzer import DEPTH_GROUPS, METRICS, WEAK_ZONE_MARGIN, TeamProfile, role_score, team_profile
+from .analyzer import DEPTH_GROUPS, METRICS, WEAK_ZONE_MARGIN, TeamProfile, foot_factor, role_score, team_profile
 from .instructions_config import SETTINGS, Option, Setting
-from .parser import ATTRIBUTE_GROUPS
+from .parser import ATTRIBUTE_GROUPS, ATTRIBUTE_LABELS
 from .roles_config import (
     BY_KEY, IP, OOP, OOP_FORMATIONS, PLAY_STYLES, POSITION_LABELS, ROLES, SHORT_PASSING, SUGGESTED, Formation, PlayStyle, Slot,
     familiarity, ip_share, role_menus,
@@ -91,6 +91,14 @@ class Mentality:
 
 
 @dataclass(frozen=True)
+class WeakSpot:
+    position: str
+    score: float
+    player: str
+    reason: str
+
+
+@dataclass(frozen=True)
 class Tactic:
     formation: Formation  # topa sahipken
     formation_short: str  # planda görünen tek cümle; uzun gerekçe Detaylar'da
@@ -111,7 +119,7 @@ class Tactic:
     mentality: Mentality
     instructions: list[Instruction]
     rationale: str
-    weak_spots: list[tuple[str, float]]  # (mevki, uyum)
+    weak_spots: list[WeakSpot]
 
 
 # --- İlk 11 ------------------------------------------------------------------------
@@ -307,7 +315,7 @@ def build_tactic(board: Board, c: Candidate, profile: TeamProfile) -> Tactic:
         mentality=mentality,
         instructions=build_instructions(c.system, lineup, starters, mentality),
         rationale=_rationale(c.xi),
-        weak_spots=_weak_spots(lineup, c.xi),
+        weak_spots=_weak_spots(lineup, {p["name"]: p for p in starters.to_dict("records")}, c.xi),
     )
 
 
@@ -782,10 +790,35 @@ def _rationale(xi: float) -> str:
     return f"Oyundaki 10 sistem içinde kadrona en uygun seçeneklerden biri; ilk 11'in rollerine uyumu %{xi:.0f}."
 
 
-def _weak_spots(lineup: list[Assignment], xi: float) -> list[tuple[str, float]]:
-    """Bu planda uyumu ilk 11 ortalamasının belirgin gerisinde kalan mevkiler (ad, en düşük uyum), en zayıfı başta."""
-    lowest: dict[str, float] = {}
+def _weak_reason(a: Assignment, player: dict, xi: float) -> str:
+    """Oyuncunun puanını ilk 11 ortalamasının altına çeken şeyler: mevki, ayak ve rollerinin istediği düşük özellikler."""
+    slots = ((IP, a.ip_role, a.ip_slot.position), (OOP, a.oop_role, a.oop_slot.position))
+    away = [phase for phase, _, position in slots if familiarity(player["positions"], position) < 1]
+    reasons = []
+    if len(away) == 2:
+        reasons.append("Asıl mevkisinde oynamıyor.")
+    elif away:
+        reasons.append(f"{'Topa sahipken' if away[0] == IP else 'Top rakipteyken'} asıl mevkisinin dışına çıkıyor.")
+    if any(foot_factor(player.get("foot", ""), ROLES[role].foot, position) < 1 for _, role, position in slots):
+        reasons.append("Kullandığı ayak rolüne ters.")
+    share, loss = ip_share(a.ip_slot.position), {}
+    for (phase, role, position), part in zip(slots, (share, 1 - share)):
+        weights = ROLES[role].weights(phase, position)
+        for attribute, weight in weights.items():
+            if player[attribute] > 0:
+                gap = xi / 5 - player[attribute]
+                loss[attribute] = loss.get(attribute, 0.0) + part * weight * gap / sum(weights.values())
+    worst = [k for k in sorted(loss, key=loss.__getitem__, reverse=True) if loss[k] > 0][:2]
+    if worst:
+        reasons.append(f"Puanını en çok {' ve '.join(f'{ATTRIBUTE_LABELS[k]} ({player[k]})' for k in worst)} düşürüyor.")
+    return " ".join(reasons) or "Özelliklerinin bir kısmı dosyada yok."
+
+
+def _weak_spots(lineup: list[Assignment], players: dict[str, dict], xi: float) -> list[WeakSpot]:
+    """Bu planda uyumu ilk 11 ortalamasının belirgin gerisinde kalan mevkiler, en zayıfı başta. Mevkide birden çok
+    oyuncu varsa en düşük uyumlusu yazılır."""
+    spots: dict[str, WeakSpot] = {}
     for a in sorted(lineup, key=lambda a: a.score):
-        if a.score < xi - WEAK_ZONE_MARGIN:
-            lowest.setdefault(a.position_label, a.score)
-    return list(lowest.items())
+        if a.score < xi - WEAK_ZONE_MARGIN and a.position_label not in spots:
+            spots[a.position_label] = WeakSpot(a.position_label, a.score, a.player, _weak_reason(a, players[a.player], xi))
+    return list(spots.values())
