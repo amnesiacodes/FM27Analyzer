@@ -263,6 +263,14 @@ def test_app_opens_newest_export(tmp_path, monkeypatch):
     assert "yeni.html" in app.sidebar.success[0].value
 
 
+def test_sidebar_explains_export_below_the_open_squad():
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    assert "F8" in app.sidebar.markdown[0].value and "Transferden sonra" in app.sidebar.info[0].value
+    app.sidebar.button[-1].click().run()
+    kinds = [e.type for e in app.sidebar]
+    assert kinds.index("success") < kinds.index("markdown") < kinds.index("info")
+
+
 def test_app_runs_with_sample():
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
     assert not app.exception and app.info

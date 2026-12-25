@@ -29,6 +29,14 @@ EXPORT_STEPS = """
 
 1-4. adımlar bir kereliktir. Sonraki seferlerde aynı görünüm açıkken yalnızca **F8**'e basman yeter.
 """
+EXPORT_SHORT = """
+**Eklenti kuruluysa:**
+- Oyunda **Kadro** ekranını aç.
+- İlk seferde görünümü kopyala, bir özellik sütunu ekle, **Ctrl+F8**'e bas.
+- Oyuncu seçmeden **F8**'e bas.
+- **Oyundan Son Kadroyu Al**'a bas ya da dosyayı yükle.
+"""
+AFTER_TRANSFER = "**Transferden sonra** kadroyu **F8** ile yeniden dışa aktar ve buradan tekrar aç."
 SCORE = st.column_config.NumberColumn("Uyum", format="%%%.0f", width="small")
 
 
@@ -82,11 +90,14 @@ def sidebar() -> bytes | None:
             "FM27'de yerleşik HTML dışa aktarma yok. FM24 düzeninde HTML veren topluluk "
             "eklentisinin kurulumu README'de."
         )
+        raw = upload.getvalue() if upload else None
         picked = st.session_state.get("picked")
         if picked and picked[0] == upload_id:
             st.success(f"Açık olan: {plain(picked[1])}")
-            return picked[2]
-    return upload.getvalue() if upload else None
+            raw = picked[2]
+        st.markdown(EXPORT_SHORT)
+        st.info(AFTER_TRANSFER)
+    return raw
 
 
 def show_summary(squad: pd.DataFrame, rated: pd.DataFrame, profile) -> None:

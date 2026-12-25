@@ -110,6 +110,9 @@ Bunu resmi olmayan topluluk eklentileri yapıyor:
   İlk iki adım ve `Ctrl+F8` bir kereliktir; sonra bu görünüm açıkken `F8` yeterlidir. Uygulama oyunla aynı
   bilgisayardaysa **Oyundan Son Kadroyu Al** butonu klasördeki en yeni dosyayı kendisi açar. Klasörün farklı
   yerdeyse yolunu `FM27_EXPORTS` ortam değişkenine yaz.
+
+  Transferden sonra (oyuncu gelince ya da gidince) kadroyu `F8` ile yeniden dışa aktar; uygulama değişikliği
+  kendiliğinden görmez.
 - macOS (Apple Silicon): [fm27-player-export-macos](https://github.com/oeknudsen/fm27-player-export-macos).
 
 Bu eklentiler oyuna BepInEx ile kod yükler; kurup kurmamak senin kararın.
