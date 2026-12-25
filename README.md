@@ -27,10 +27,25 @@ Sonraki açılışlarda yalnızca **Baslat** dosyasına çift tıklaman yeter. K
 
 ### Güncelleme
 
-- **ZIP ile indirdiysen:** ZIP'i yeniden indir, ayıkla ve yeni klasördeki **Baslat** dosyasını aç. Eski klasörü
-  silebilirsin. Bu klasörde `git pull` ve **Guncelle** çalışmaz, çünkü ZIP depoya bağlı değildir.
-- **`git clone` ile indirdiysen:** Klasördeki **Guncelle** dosyasına çift tıkla, sonra **Baslat** dosyasını aç.
-  `git pull` komutunu senin yerine çalıştırır.
+Uygulama kendiliğinden güncellenmez. Nasıl güncelleyeceğin, onu nasıl indirdiğine bağlı:
+
+| Nasıl indirdin? | **Guncelle** dosyası çalışır mı? | Nasıl güncellersin? |
+|---|---|---|
+| **Git ile** (`git clone`) | ✅ Evet | **Guncelle** dosyasına çift tıkla. Yeni sürümü indirip kurar. |
+| **ZIP ile** (Download ZIP) | ❌ Hayır, yalnızca uyarı verir | ZIP'i yeniden indir, ayıkla ve yeni klasördeki **Baslat** dosyasını aç. Eski klasörü silebilirsin. |
+
+ZIP bir kopyadır, GitHub'a bağlı değildir. Bu yüzden **Guncelle** ve `git pull` o klasörde çalışmaz.
+
+<details>
+<summary>Tek tıkla güncelleyebilmek için Git ile kurma</summary>
+
+1. [git-scm.com](https://git-scm.com/downloads/win) adresinden Git'i indirip kur. Seçenekleri değiştirmene gerek yok.
+2. **Belgeler** klasörünü aç, üstteki adres çubuğuna `powershell` yazıp Enter'a bas.
+3. Bu sayfadaki yeşil **Code** butonuna bas, **HTTPS** altındaki adresi kopyala.
+4. Açılan pencereye `git clone` yaz, bir boşluk bırak, adresi yapıştır ve Enter'a bas. GitHub girişi isterse giriş yap.
+5. Oluşan klasördeki **Baslat** dosyasına çift tıkla.
+
+</details>
 
 ### Takılırsan
 
