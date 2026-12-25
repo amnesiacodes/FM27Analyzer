@@ -1,3 +1,4 @@
+import os
 import re
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from streamlit.testing.v1 import AppTest
 
 from src import parser
 from src.analyzer import role_score, team_profile, zone_depth
+from src.exports import latest_export
 from src.parser import ATTRIBUTES, MissingAttributesError, SquadParseError, parse_positions, parse_squad, to_attribute
 from src.roles_config import FORMATIONS, POSITION_ROLES, ROLES, fm27_roles
 from src.tactic_engine import choose_tactics, evaluate
@@ -190,6 +192,19 @@ def test_labels_do_not_overlap(squad, formation):
         assert box.x0 >= 0 and box.x1 <= fig.bbox.x1 and box.y0 >= 0
         assert not any(box.overlaps(o) for o in boxes[i + 1:])
         assert not any(box.overlaps(c) for j, c in enumerate(circles) if j != i)
+
+
+def test_app_opens_newest_export(tmp_path, monkeypatch):
+    monkeypatch.setenv("FM27_EXPORTS", str(tmp_path))
+    assert latest_export() is None
+    (tmp_path / "eski.html").write_text("<p>bos</p>", "utf-8")
+    os.utime(tmp_path / "eski.html", (1, 1))
+    (tmp_path / "yeni.html").write_bytes(SAMPLE.read_bytes())
+    assert latest_export().name == "yeni.html"
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    app.sidebar.button[0].click().run()
+    assert not app.exception and not app.error and len(app.tabs) == 2
+    assert "yeni.html" in app.sidebar.success[0].value
 
 
 def test_app_runs_with_sample():

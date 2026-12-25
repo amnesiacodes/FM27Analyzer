@@ -31,6 +31,10 @@ Bunu resmi olmayan topluluk eklentileri yapıyor:
   2. Görünüme elle bir özellik sütunu ekle.
   3. `Ctrl+F8` ile 47 özelliğin tamamını ekle, sonra hiçbir oyuncuyu seçmeden `F8`'e bas.
   4. Dosya `Belgeler/Sports Interactive/Football Manager 27/exports` klasörüne yazılır.
+
+  İlk iki adım ve `Ctrl+F8` bir kereliktir; sonra bu görünüm açıkken `F8` yeterlidir. Uygulama oyunla aynı
+  bilgisayardaysa **Oyundan Son Kadroyu Al** butonu klasördeki en yeni dosyayı kendisi açar. Klasörün farklı
+  yerdeyse yolunu `FM27_EXPORTS` ortam değişkenine yaz.
 - macOS (Apple Silicon): [fm27-player-export-macos](https://github.com/oeknudsen/fm27-player-export-macos).
 
 Bu eklentiler oyuna BepInEx ile kod yükler; kurup kurmamak senin kararın.
@@ -70,6 +74,7 @@ Eşleştirmenin kendisi resmi değildir.
 ```
 app.py                  Streamlit arayüzü
 data/sample_squad.html  22 kurgu oyunculu örnek kadro
+src/exports.py          Oyunun dışa aktarma klasöründeki en yeni dosya
 src/parser.py           Dosya okuma, başlık ve mevki çözümleme
 src/roles_config.py     Roller, ağırlıklar, dizilişler
 src/analyzer.py         Oyuncu puanları ve takım profili

@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from src.analyzer import rate_players, team_profile, zone_depth
+from src.exports import latest_export
 from src.parser import MissingAttributesError, ParsedSquad, SquadParseError, parse_squad
 from src.roles_config import POSITION_LABELS, ROLES, fm27_roles
 from src.tactic_engine import IN_POSSESSION, OUT_OF_POSSESSION, TRANSITION, Tactic, choose_tactics
@@ -20,7 +21,10 @@ EXPORT_STEPS = """
 3. Bu görünüme elle **bir tane** özellik sütunu ekle, örneğin Bitiricilik.
 4. **Ctrl+F8**'e bas. Eklenti 47 özellik sütununun tamamını ekler.
 5. Hiçbir oyuncuyu seçmeden **F8**'e bas.
-6. `Belgeler/Sports Interactive/Football Manager 27/exports` klasöründeki yeni `.html` dosyasını buraya yükle.
+6. Soldaki **Oyundan Son Kadroyu Al** butonuna bas ya da `Belgeler/Sports Interactive/Football Manager 27/exports`
+   klasöründeki yeni `.html` dosyasını yükle.
+
+1-4. adımlar bir kereliktir. Sonraki seferlerde aynı görünüm açıkken yalnızca **F8**'e basman yeter.
 """
 SCORE = st.column_config.NumberColumn("Uyum", format="%%%.0f", width="small")
 
@@ -45,16 +49,22 @@ def sidebar() -> bytes | None:
     with st.sidebar:
         st.header("Kadro dosyası")
         upload = st.file_uploader("FM HTML kadro dosyası", type=["html", "htm", "rtf"], key="upload")
+        upload_id = upload.file_id if upload else ""
+        # Butonla açılan kadro, yeni bir dosya yüklenene kadar geçerlidir.
+        if export := latest_export():
+            if st.button("Oyundan Son Kadroyu Al", type="primary", width="stretch"):
+                st.session_state["picked"] = (upload_id, export.name, export.read_bytes())
+            st.caption(f"En yeni dosya: {export.name}")
         if st.button("Örnek Kadroyla Test Et", width="stretch"):
-            st.session_state["sample_for"] = upload.file_id if upload else ""
+            st.session_state["picked"] = (upload_id, "Örnek kadro", SAMPLE.read_bytes())
         st.caption(
             "FM27'de yerleşik HTML dışa aktarma yok. FM24 düzeninde HTML veren topluluk "
             "eklentisinin kurulumu README'de."
         )
-    # Örnek butonu, yeni bir dosya yüklenene kadar geçerlidir.
-    sample_on = st.session_state.get("sample_for") == (upload.file_id if upload else "")
-    if sample_on:
-        return SAMPLE.read_bytes()
+        picked = st.session_state.get("picked")
+        if picked and picked[0] == upload_id:
+            st.success(f"Açık olan: {picked[1]}")
+            return picked[2]
     return upload.getvalue() if upload else None
 
 
