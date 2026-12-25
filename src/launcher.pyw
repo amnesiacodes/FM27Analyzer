@@ -1,6 +1,7 @@
 """Siyah pencere göstermeden kuran, açan ve kapatan küçük başlatıcı. Yalnızca standart kütüphaneyi kullanır.
 
-Baslat.bat ve masaüstü kısayolu bu dosyayı pythonw ile çalıştırır.
+Baslat.bat ve masaüstü kısayolu bu dosyayı pythonw ile çalıştırır. Windows'ta uygulama kendi penceresinde açılır;
+o pencere bu dosyanın `--window` ile açılan ikinci kopyasıdır. Pencere kapanınca hepsi kapanır.
 """
 from __future__ import annotations
 
@@ -24,10 +25,17 @@ REQUIREMENTS = ROOT / "requirements.txt"
 STAMP = VENV / "kurulu.txt"  # kurulumu biten requirements.txt kopyası
 PORT_FILE = VENV / "port.txt"  # çalışan uygulamanın portu
 LOG = VENV / "gunluk.txt"
+WINDOW_DATA = VENV / "pencere"  # pencerenin önbelleği
+SHORTCUT_MARK = VENV / "kisayol.txt"  # kısayolun gösterdiği klasör
 ICON = ROOT / "data" / "icon.ico"
 WINDOWS = os.name == "nt"
 START_TIMEOUT = 120
+WINDOW_TIMEOUT = 60
+TITLE = "FM27 Kadro ve Taktik Analizi"  # uygulama penceresi; başlatıcının başlığı bundan farklı olmalı
 SHORTCUT_NAME = "FM27 Analiz"
+APP_ID = "amnesiacodes.FM27Analyzer"
+WEBVIEW2_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"  # Microsoft'un kendi kurulum dosyası
+NO_WEBVIEW2 = 3  # pencerenin çıkış kodu
 BACKGROUND, PANEL, INK, INK_SOFT, ACCENT, ERROR = "#0E1512", "#1F2D26", "#F3F8F5", "#B9CDC3", "#4FD18B", "#FF9B8A"
 
 # Başlatıcı kapanınca ya da çökünce stdin kapanır ve uygulama da kapanır; arkada gizli süreç kalmaz.
@@ -44,6 +52,14 @@ main()
 
 class LaunchError(Exception):
     """Kullanıcıya gösterilecek, ne yapacağını da söyleyen hata."""
+
+
+class WindowError(LaunchError):
+    """Uygulama çalışıyor ama kendi penceresi açılamadı."""
+
+
+class MissingWebView2(WindowError):
+    """Pencerenin dayandığı Windows bileşeni kurulu değil."""
 
 
 class Cancelled(Exception):
@@ -96,20 +112,22 @@ class Launcher:
 
     def __init__(self, report=lambda text: None):
         self.report = report
-        self.process: subprocess.Popen | None = None
+        self.process: subprocess.Popen | None = None  # kurulum adımı, sonra uygulamanın kendisi
+        self.window: subprocess.Popen | None = None
         self.cancelled = False
         self._lock = threading.Lock()
 
-    def _spawn(self, args: list[str], **kwargs) -> subprocess.Popen:
+    def _spawn(self, args: list[str], slot: str = "process", **kwargs) -> subprocess.Popen:
         env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
         with self._lock:
             if self.cancelled:
                 raise Cancelled
-            self.process = subprocess.Popen(
-                args, cwd=ROOT, env=env, stderr=subprocess.STDOUT,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), **kwargs,
+            process = subprocess.Popen(
+                args, cwd=ROOT, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                **{"stderr": subprocess.STDOUT, **kwargs},
             )
-            return self.process
+            setattr(self, slot, process)
+            return process
 
     def _run(self, args: list[str], problem: str) -> None:
         with self._spawn(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as process:
@@ -156,7 +174,8 @@ class Launcher:
     def serve(self) -> int:
         self.report("Uygulama açılıyor.")
         port = free_port()
-        with LOG.open("wb") as log:
+        LOG.write_bytes(b"")
+        with LOG.open("ab") as log:
             process = self._spawn([str(venv_python()), "-c", SERVER, str(port)], stdin=subprocess.PIPE, stdout=log)
         deadline = time.monotonic() + START_TIMEOUT
         while not is_ready(port):
@@ -168,6 +187,27 @@ class Launcher:
             time.sleep(0.3)
         PORT_FILE.write_text(str(port), "ascii")
         return port
+
+    def open_window(self, port: int) -> None:
+        """Uygulamanın penceresini açar ve sayfa görünene kadar bekler."""
+        self.report("Uygulama açılıyor.")
+        with LOG.open("ab") as log:
+            window = self._spawn([str(venv_python()), str(Path(__file__).resolve()), "--window", str(port)], "window",
+                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log)
+        shown = window.stdout.readline().strip() == b"acik"  # pencere kapanırsa boş döner
+        window.stdout.close()
+        if self.cancelled:
+            raise Cancelled
+        if shown:
+            return
+        code = window.wait()
+        self.window = None
+        if code == NO_WEBVIEW2:
+            raise MissingWebView2("Uygulama penceresi için Microsoft'un ücretsiz WebView2 bileşeni gerekiyor. "
+                                  "İndir'e bas, inen dosyayı aç, kurulum bitince Tekrar dene'ye bas.")
+        if code:
+            raise WindowError("Uygulama penceresi açılamadı. Tekrar dene, olmazsa Tarayıcıda aç ile devam et.")
+        raise Cancelled  # kullanıcı sayfa yüklenmeden pencereyi kapattı
 
     @staticmethod
     def _end(process: subprocess.Popen) -> None:
@@ -183,10 +223,19 @@ class Launcher:
     def stop(self) -> None:
         with self._lock:
             self.cancelled = True
-            process = self.process
-        if process:
+            processes = [p for p in (self.window, self.process) if p]
+        for process in processes:
             self._end(process)
         PORT_FILE.unlink(missing_ok=True)
+
+
+def has_shortcut() -> bool:
+    """Bu klasörü gösteren kısayol daha önce eklendi mi? Klasör taşınırsa yeniden eklenmesi gerekir."""
+    try:
+        folder, link = SHORTCUT_MARK.read_text("utf-8").splitlines()
+    except (OSError, ValueError):
+        return False
+    return folder == str(ROOT) and Path(link).exists()
 
 
 def create_shortcut() -> bool:
@@ -221,7 +270,9 @@ def create_shortcut() -> bool:
         call(link, 17, (text, ctypes.c_int), str(ICON), 0)  # SetIconLocation
         call(link, 0, (pointer, pointer), ctypes.cast(guid("0000010b-0000-0000-c000-000000000046"), pointer),
              ctypes.cast(ctypes.byref(file), pointer))  # QueryInterface(IPersistFile)
-        call(file, 6, (text, ctypes.c_int), str(Path(desktop.value) / f"{SHORTCUT_NAME}.lnk"), 1)  # Save
+        target = Path(desktop.value) / f"{SHORTCUT_NAME}.lnk"
+        call(file, 6, (text, ctypes.c_int), str(target), 1)  # Save
+        SHORTCUT_MARK.write_text(f"{ROOT}\n{target}", "utf-8")
         return True
     except OSError:
         return False
@@ -231,12 +282,88 @@ def create_shortcut() -> bool:
                 release(target)
 
 
+def run_window(port: int) -> None:
+    """Uygulamayı kendi penceresinde gösterir. Sayfa görününce başlatıcıya "acik" yazar."""
+    import ctypes
+
+    pipe, signal = os.dup(0), os.dup(1)
+    os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+    os.dup2(2, 1)  # kütüphanelerin yazdıkları günlüğe gitsin, sinyale karışmasın
+    threading.Thread(target=lambda: (os.read(pipe, 1), os._exit(0)), daemon=True).start()
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
+
+    import webview
+    from webview.menu import MenuAction
+
+    webview.settings["ALLOW_DOWNLOADS"] = True  # harita PNG'si
+    webview.settings["ALLOW_FILE_URLS"] = False
+    window = webview.create_window(TITLE, f"http://localhost:{port}", width=1200, height=720, min_size=(800, 560),
+                                   maximized=True, hidden=True, background_color=BACKGROUND, text_select=True)
+
+    def check_engine(renderer: str) -> None:
+        if renderer != "edgechromium":  # WebView2 yoksa Internet Explorer'a düşer, uygulama onda çalışmaz
+            os._exit(NO_WEBVIEW2)
+
+    def paint_menu() -> None:
+        from System.Drawing import ColorTranslator
+
+        for strip in window.native.Controls:
+            if type(strip).__name__ == "MenuStrip":
+                strip.BackColor, strip.ForeColor = map(ColorTranslator.FromHtml, (PANEL, INK))
+
+    def add_shortcut() -> None:
+        text = f'Masaüstüne "{SHORTCUT_NAME}" kısayolu eklendi.' if create_shortcut() else "Kısayol eklenemedi."
+        ctypes.windll.user32.MessageBoxW(None, text, TITLE, 0x40 | 0x10000 | 0x40000)  # bilgi simgesi, en önde
+
+    def announce() -> None:
+        if not window.events.loaded.wait(WINDOW_TIMEOUT):
+            print("Sayfa zamanında yüklenmedi.", file=sys.stderr, flush=True)
+            os._exit(1)
+        deadline = time.monotonic() + 20  # boş ekran görünmesin: arayüz çizilene kadar başlatıcı bekler
+        while not window.evaluate_js("!!document.querySelector('[data-testid=stSidebar]')"):
+            if time.monotonic() > deadline:
+                break
+            time.sleep(0.2)
+        window.show()
+        os.write(signal, b"acik\n")
+
+    window.events.initialized += check_engine
+    window.events.before_show += paint_menu
+    webview.start(announce, gui="edgechromium", private_mode=False, storage_path=str(WINDOW_DATA), icon=str(ICON),
+                  localization={"windows.fileFilter.allFiles": "Tüm dosyalar"},
+                  menu=[] if has_shortcut() else [MenuAction("Masaüstüne kısayol ekle", add_shortcut)])
+    os._exit(0)
+
+
+def focus_window(wait: float = 3) -> bool:
+    """Açık olan uygulama penceresini öne getirir."""
+    if not WINDOWS:
+        return False
+    import ctypes
+
+    user32 = ctypes.WinDLL("user32")
+    user32.FindWindowW.restype = ctypes.c_void_p
+    deadline = time.monotonic() + wait  # pencere o sırada açılıyor olabilir
+    while not (handle := ctypes.c_void_p(user32.FindWindowW(None, TITLE))):
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.2)
+    if user32.IsIconic(handle):
+        user32.ShowWindow(handle, 9)  # SW_RESTORE
+    user32.SetForegroundWindow(handle)
+    return True
+
+
 class Window:
+    """Kurulumu ve hataları gösteren küçük başlatıcı penceresi; uygulama penceresi açılınca gizlenir."""
+
     def __init__(self, root: tk.Tk):
         self.root = root
         self.events: queue.Queue = queue.Queue()
+        self.launcher: Launcher | None = None
         self.port: int | None = None
-        root.title("FM27 Kadro ve Taktik Analizi")
+        self.window_open = False
+        root.title(SHORTCUT_NAME)
         root.configure(bg=BACKGROUND, padx=24, pady=20)
         root.resizable(False, False)
         if WINDOWS and ICON.exists():
@@ -245,7 +372,7 @@ class Window:
         ttk.Style(root).theme_use("clam")
         ttk.Style(root).configure("Bar.Horizontal.TProgressbar", background=ACCENT, troughcolor=PANEL, borderwidth=0,
                                   lightcolor=ACCENT, darkcolor=ACCENT, bordercolor=PANEL)
-        tk.Label(root, text="FM27 Kadro ve Taktik Analizi", bg=BACKGROUND, fg=INK, font=(family, 14, "bold"),
+        tk.Label(root, text=TITLE, bg=BACKGROUND, fg=INK, font=(family, 14, "bold"),
                  anchor="w").pack(fill="x")
         self.status = tk.Label(root, bg=BACKGROUND, fg=INK_SOFT, font=(family, 10), anchor="nw", justify="left",
                                width=58, height=4)
@@ -275,16 +402,37 @@ class Window:
                       activeforeground=BACKGROUND, cursor="hand2").pack(side="left", padx=(0, 8))
 
     def start(self) -> None:
+        if self.launcher:
+            self.launcher.stop()
         self.launcher = Launcher(lambda text: self.events.put(("busy", text)))
-        self.show("Hazırlanıyor.", ("Vazgeç", self.close), busy=True)
-        threading.Thread(target=self.work, args=(self.launcher,), daemon=True).start()
+        self.port = None
+        self.run(self.launch)
 
-    def work(self, launcher: Launcher) -> None:
+    def run(self, work) -> None:
+        self.show("Hazırlanıyor.", ("Vazgeç", self.close), busy=True)
+        threading.Thread(target=self.guard, args=(work, self.launcher), daemon=True).start()
+
+    def launch(self, launcher: Launcher) -> None:
+        launcher.install()
+        port = launcher.serve()
+        self.events.put(("ready", port))
+        if WINDOWS:
+            launcher.open_window(port)
+            self.events.put(("window", None))
+        else:
+            self.events.put(("browser", None))
+
+    def reopen(self, launcher: Launcher) -> None:
+        launcher.open_window(self.port)
+        self.events.put(("window", None))
+
+    def guard(self, work, launcher: Launcher) -> None:
         try:
-            launcher.install()
-            self.events.put(("ready", launcher.serve()))
+            work(launcher)
         except Cancelled:
-            pass
+            self.events.put(("closed", None))
+        except WindowError as error:
+            self.events.put(("no_window", error))
         except LaunchError as error:
             self.events.put(("error", str(error)))
         except Exception as error:  # pencere sessizce takılı kalmasın
@@ -297,17 +445,45 @@ class Window:
                 self.status.config(text=value)
             elif kind == "ready":
                 self.port = value
-                self.running()
-                self.open_browser()
+            elif kind == "window":
+                self.window_open = True
+                self.root.withdraw()
+            elif kind == "browser":
+                self.use_browser()
+            elif kind == "no_window":
+                self.no_window(value)
             elif kind == "error":
                 self.failed(value)
+            elif kind == "closed":
+                return self.close()
         if self.port and self.launcher.process.poll() is not None:
-            self.port = None
+            self.port, self.window_open = None, False
+            self.launcher.stop()
+            self.root.deiconify()
             self.failed("Uygulama beklenmedik şekilde kapandı.")
+        elif self.window_open and (code := self.launcher.window.poll()) is not None:
+            if code == 0:
+                return self.close()
+            self.window_open = False
+            self.root.deiconify()
+            self.no_window(WindowError("Uygulama penceresi beklenmedik şekilde kapandı."))
         self.root.after(200, self.poll)
 
+    def use_browser(self) -> None:
+        self.running()
+        self.open_browser()
+
+    def no_window(self, error: WindowError) -> None:
+        """Uygulama çalışıyor, yalnızca penceresi açılamadı: bileşeni kurdur ya da tarayıcıyla devam ettir."""
+        buttons = [("Tekrar dene", lambda: self.run(self.reopen)), ("Tarayıcıda aç", self.use_browser)]
+        if isinstance(error, MissingWebView2):
+            buttons.insert(0, ("İndir", lambda: webbrowser.open(WEBVIEW2_URL)))
+        else:
+            buttons.append(("Ayrıntılar", self.details))
+        self.show(str(error), *buttons, error=True)
+
     def running(self, note: str = "") -> None:
-        text = "Uygulama açık. Bu pencereyi küçültebilirsin.\nPencereyi kapatırsan uygulama da kapanır."
+        text = "Uygulama tarayıcında açık. Bu pencereyi küçültebilirsin.\nPencereyi kapatırsan uygulama da kapanır."
         buttons = [("Tarayıcıda aç", self.open_browser), ("Uygulamayı kapat", self.close)]
         if WINDOWS:
             buttons.insert(1, ("Masaüstüne kısayol ekle", self.shortcut))
@@ -343,17 +519,21 @@ class Window:
 
 def main() -> None:
     if port := running_port():  # ikinci kez açıldı: yeni kopya yerine açık olanı göster
-        webbrowser.open(f"http://localhost:{port}")
+        if not focus_window():
+            webbrowser.open(f"http://localhost:{port}")
         return
     if WINDOWS:
         import ctypes
 
         ctypes.windll.shcore.SetProcessDpiAwareness(1)  # yazılar bulanık görünmesin
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("amnesiacodes.FM27Analyzer")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
     root = tk.Tk()
     Window(root)
     root.mainloop()
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--window"]:
+        run_window(int(sys.argv[2]))
+    else:
+        main()
