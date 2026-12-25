@@ -11,7 +11,7 @@ import streamlit as st
 from src.analyzer import rate_players, team_profile, zone_depth
 from src.exports import latest_export
 from src.parser import MissingAttributesError, ParsedSquad, SquadParseError, parse_squad
-from src.roles_config import POSITION_LABELS, ROLES
+from src.roles_config import IP, OOP, POSITION_LABELS, ROLES
 from src.tactic_engine import IN_POSSESSION, OUT_OF_POSSESSION, TRANSITION, Tactic, choose_tactics
 from src.visualizer import draw_tactic
 
@@ -105,8 +105,8 @@ def show_summary(squad: pd.DataFrame, rated: pd.DataFrame, profile) -> None:
             pd.DataFrame({
                 "Oyuncu": top["name"], "Uyum": top["best_score"], **({"Yaş": top["age"]} if len(known_ages) else {}),
                 "Mevki": top["best_position"].map(POSITION_LABELS),
-                IN_POSSESSION: [ROLES[r].label for r in top["best_ip"]],
-                OUT_OF_POSSESSION: [ROLES[r].label for r in top["best_oop"]],
+                IN_POSSESSION: [ROLES[r].label(IP) for r in top["best_ip"]],
+                OUT_OF_POSSESSION: [ROLES[r].label(OOP) for r in top["best_oop"]],
             }),
             hide_index=True, width="stretch", height=422, column_config={"Uyum": SCORE},
         )
@@ -120,8 +120,8 @@ def lineup_table(tactic: Tactic) -> pd.DataFrame:
         [
             {
                 "Oyuncu": a.player if a.natural else f"{a.player} *",
-                f"{IN_POSSESSION} yeri": a.position_label, f"{IN_POSSESSION} rolü": ROLES[a.ip_role].label,
-                f"{OUT_OF_POSSESSION} yeri": a.oop_label, f"{OUT_OF_POSSESSION} rolü": ROLES[a.oop_role].label,
+                f"{IN_POSSESSION} yeri": a.position_label, f"{IN_POSSESSION} rolü": ROLES[a.ip_role].label(IP),
+                f"{OUT_OF_POSSESSION} yeri": a.oop_label, f"{OUT_OF_POSSESSION} rolü": ROLES[a.oop_role].label(OOP),
                 "Uyum": a.score,
             }
             for a in tactic.lineup
@@ -158,12 +158,18 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
                        key=f"png-{title}")
 
     st.markdown("**İlk 11 ve oyunda seçeceğin roller**")
-    st.dataframe(lineup_table(tactic), hide_index=True, width="stretch", height=422, column_config={"Uyum": SCORE})
+    st.dataframe(lineup_table(tactic), hide_index=True, width="stretch", height=422, column_config={
+        "Oyuncu": st.column_config.Column(width=145),
+        f"{IN_POSSESSION} yeri": st.column_config.Column(width=125), f"{IN_POSSESSION} rolü": st.column_config.Column(width=235),
+        f"{OUT_OF_POSSESSION} yeri": st.column_config.Column(width=140),
+        f"{OUT_OF_POSSESSION} rolü": st.column_config.Column(width=245),
+        "Uyum": st.column_config.NumberColumn(format="%%%.0f", width=70),
+    })
     if not all(a.natural for a in tactic.lineup):
-        st.caption("* En az bir fazda doğal mevkisi dışında oynuyor; puanı buna göre düşürüldü.")
+        st.caption("\\* En az bir fazda doğal mevkisi dışında oynuyor; puanı buna göre düşürüldü.")
     with st.expander("Yedekler"):
         st.dataframe(
-            pd.DataFrame([{"Mevki": a.position_label, "Oyuncu": a.player, "Rol": ROLES[a.ip_role].label, "Uyum": a.score}
+            pd.DataFrame([{"Mevki": a.position_label, "Oyuncu": a.player, "Rol": ROLES[a.ip_role].label(IP), "Uyum": a.score}
                           for a in tactic.bench]),
             hide_index=True, width="stretch", column_config={"Uyum": SCORE},
         )

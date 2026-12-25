@@ -81,9 +81,8 @@ class Role:
     key: tuple[str, ...]
     foot: str = ""  # "same": kanadıyla aynı ayak, "opposite": ters ayak
 
-    @property
-    def label(self) -> str:
-        return TURKISH[self.name]
+    def label(self, phase: str) -> str:
+        return TURKISH[phase][self.name]
 
     def weights(self, phase: str, position: str) -> dict[str, float]:
         support = _SUPPORT[ROLE_GROUP[position]][0 if phase == IP else 1].split()
@@ -95,80 +94,94 @@ def ip_share(position: str) -> float:
     return _SUPPORT[ROLE_GROUP[position]][2]
 
 
-# Oyunun Türkçe rol ekranında görülen adlar (topa sahipken).
-_SEEN_IN_GAME: dict[str, str] = {
-    "Goalkeeper": "Kaleci",
-    "Ball-Playing Goalkeeper": "Ayağı İyi Kaleci",
-    "No-Nonsense Goalkeeper": "Risksiz Oynayan Kaleci",
-    "Centre-Back": "Stoper",
-    "Advanced Centre-Back": "Topla Çıkan Stoper",
-    "Ball-Playing Centre-Back": "Ayağı İyi Stoper",
-    "No-Nonsense Centre-Back": "Çakılı Stoper",
-    "Full-Back": "Standart Bek",
-    "Wing-Back": "Kanat Bek",
-    "Inside Wing-Back": "İç Koridorda Oynayan Kanat Bek",
-    "Inside Full-Back": "Stoperleşen Bek",
-    "Playmaking Wing-Back": "Oyun Kurucu Kanat Bek",
-    "Defensive Midfielder": "Defansif Orta Saha",
-    "Deep-Lying Playmaker": "Derin Oyun Kurucu",
-    "Box-to-Box Midfielder": "İki Yönlü Orta Saha",
-    "Half-Back": "Gizli Libero",
-    "Box-to-Box Playmaker": "İki Yönlü Oyun Kurucu",
-    "Central Midfielder": "Merkez Orta Saha",
-    "Channel Midfielder": "İç Merkez Orta Saha",
-    "Midfield Playmaker": "Oyun Kurucu Orta Saha",
-    "Attacking Midfielder": "Ofansif Orta Saha",
-    "Advanced Playmaker": "Ofansif Oyun Kurucu",
-    "Free Role": "Serbest Oyuncu",
-    "Second Striker": "İkinci Forvet",
-    "Winger": "Kanat Oyuncusu",
-    "Inside Forward": "Kanat Forvet",
-    "Wide Playmaker": "Oyun Kurucu Kanat",
-    "Wide Forward": "Dış Kanat Forvet",
-    "Inside Winger": "İç Kanat Oyuncusu",
-    "Deep-Lying Forward": "Yardımcı Forvet",
-    "Centre Forward": "Merkez Forvet",
-    "Target Forward": "Pivot Santrafor",
-    "Poacher": "Fırsatçı Golcü",
-    "Channel Forward": "İç Forvet",
-    "False Nine": "Sahte 9",
+# Oyundaki Türkçe adlar; aynı rolün adı iki fazda farklı olabilir. Kaynak proje sahibinin oyundan çıkardığı liste ve
+# ekran görüntüleri. İngilizce karşılıklar anlam ve sıraya göre eşlendi; üçlü savunmanın kenarındaki Dar / Geniş Alanda
+# Oynayan Stoper eşleşmesi kesin değildir.
+TURKISH: dict[str, dict[str, str]] = {
+    IP: {
+        "Goalkeeper": "Kaleci",
+        "Ball-Playing Goalkeeper": "Ayağı İyi Kaleci",
+        "No-Nonsense Goalkeeper": "Risksiz Oynayan Kaleci",
+        "Centre-Back": "Stoper",
+        "Advanced Centre-Back": "Topla Çıkan Stoper",
+        "Ball-Playing Centre-Back": "Ayağı İyi Stoper",
+        "No-Nonsense Centre-Back": "Çakılı Stoper",
+        "Wide Centre-Back": "Kenar Stoper",
+        "Overlapping Centre-Back": "Çizgiden Bindiren Stoper",
+        "Full-Back": "Standart Bek",
+        "Wing-Back": "Kanat Bek",
+        "Advanced Wing-Back": "Ofansif Bek",
+        "Inside Wing-Back": "İç Koridorda Oynayan Kanat Bek",
+        "Inside Full-Back": "Stoperleşen Bek",
+        "Playmaking Wing-Back": "Oyun Kurucu Kanat Bek",
+        "Defensive Midfielder": "Defansif Orta Saha",
+        "Deep-Lying Playmaker": "Derin Oyun Kurucu",
+        "Box-to-Box Midfielder": "İki Yönlü Orta Saha",
+        "Half-Back": "Gizli Libero",
+        "Box-to-Box Playmaker": "İki Yönlü Oyun Kurucu",
+        "Central Midfielder": "Merkez Orta Saha",
+        "Wide Central Midfielder": "Geniş Alanda Oynayan Merkez Orta Saha",
+        "Channel Midfielder": "İç Merkez Orta Saha",
+        "Midfield Playmaker": "Oyun Kurucu Orta Saha",
+        "Wide Midfielder": "Kanat Orta Saha",
+        "Winger": "Kanat Oyuncusu",
+        "Inside Forward": "Kanat Forvet",
+        "Wide Playmaker": "Oyun Kurucu Kanat",
+        "Wide Forward": "Dış Kanat Forvet",
+        "Inside Winger": "İç Kanat Oyuncusu",
+        "Attacking Midfielder": "Ofansif Orta Saha",
+        "Advanced Playmaker": "Ofansif Oyun Kurucu",
+        "Free Role": "Serbest Oyuncu",
+        "Second Striker": "İkinci Forvet",
+        "Deep-Lying Forward": "Yardımcı Forvet",
+        "Centre Forward": "Merkez Forvet",
+        "Target Forward": "Pivot Santrafor",
+        "Poacher": "Fırsatçı Golcü",
+        "Channel Forward": "İç Forvet",
+        "False Nine": "Sahte 9",
+    },
+    OOP: {
+        "Goalkeeper": "Kaleci",
+        "Sweeper Keeper": "Libero Kaleci",
+        "Line-Holding Keeper": "Çizgi Kalecisi",
+        "Centre-Back": "Stoper",
+        "Stopping Centre-Back": "Kesici Stoper",
+        "Covering Centre-Back": "Alan Savunan Stoper",
+        "Wide Centre-Back": "Kenar Stoper",
+        "Stopping Wide Centre-Back": "Dar Alanda Oynayan Stoper",
+        "Covering Wide Centre-Back": "Geniş Alanda Oynayan Stoper",
+        "Full-Back": "Bek",
+        "Pressing Full-Back": "Presçi Bek",
+        "Holding Full-Back": "Alan Savunan Bek",
+        "Wing-Back": "Kanat Bek",
+        "Pressing Wing-Back": "Presçi Kanat Bek",
+        "Holding Wing-Back": "Alan Savunan Kanat Bek",
+        "Defensive Midfielder": "Defansif Orta Saha",
+        "Dropping Defensive Midfielder": "İçeri Sarkan Defansif Orta Saha",
+        "Pressing Defensive Midfielder": "Presçi Defansif Orta Saha",
+        "Screening Defensive Midfielder": "Karşılayıcı Defansif Orta Saha",
+        "Wide-Covering Defensive Midfielder": "Geniş Alanda Oynayan Defansif Orta Saha",
+        "Central Midfielder": "Merkez Orta Saha",
+        "Pressing Central Midfielder": "Presçi Merkez Orta Saha",
+        "Screening Central Midfielder": "Markajcı Merkez Orta Saha",
+        "Wide-Covering Central Midfielder": "Geniş Bölgede Oynayan Merkez Orta Saha",
+        "Wide Midfielder": "Dış Kanat Orta Saha",
+        "Tracking Wide Midfielder": "Çalışkan Dış Orta Saha",
+        "Wide Outlet Midfielder": "Pres Kırıcı Dış Orta Saha",
+        "Winger": "Kanat Oyuncusu",
+        "Tracking Winger": "Takipçi Kanat",
+        "Inverting Outlet Winger": "İç Koridorda Bekleyen Kanat",
+        "Wide Outlet Winger": "Hareketli Kanat Oyuncusu",
+        "Attacking Midfielder": "Ofansif Orta Saha",
+        "Tracking Attacking Midfielder": "Takipçi Ofansif Orta Saha",
+        "Central Outlet Attacking Midfielder": "Pres Kırıcı Merkez Ofansif Orta Saha",
+        "Splitting Outlet Attacking Midfielder": "Hareketli Ofansif Orta Saha",
+        "Centre Forward": "Merkez Forvet",
+        "Tracking Centre Forward": "Takipçi Forvet",
+        "Central Outlet Centre Forward": "Bağlantı Oyuncusu",
+        "Splitting Outlet Centre Forward": "Hareketli Forvet",
+    },
 }
-# Oyun ekranında henüz doğrulanmamış adlar: proje sahibinin verdiği ya da yerleşik karşılıklar.
-_UNVERIFIED: dict[str, str] = {
-    "Sweeper Keeper": "Libero Kaleci",
-    "Overlapping Centre-Back": "İleri Çıkan Stoper",
-    "Pressing Full-Back": "Çalışkan Bek",
-    "Holding Full-Back": "Sabit Bek",
-    "Advanced Wing-Back": "Yaratıcı Kanat Bek",
-    "Screening Defensive Midfielder": "Alan Kapatan Defansif Orta Saha",
-    "Pressing Defensive Midfielder": "Pres Yapan Defansif Orta Saha",
-    "Wide-Covering Central Midfielder": "Geniş Tutan Merkez Orta Saha",
-    "Wide Midfielder": "Çalışkan Kanat Oyuncusu",
-    "Wide Central Midfielder": "Geniş Merkez Orta Saha",
-    "Wide Outlet Winger": "Geniş Yıpratıcı Kanat Oyuncusu",
-    "Line-Holding Keeper": "Çizgi Kalecisi",
-    "Wide Centre-Back": "Kenar Stoperi",
-    "Stopping Centre-Back": "Kesici Stoper",
-    "Covering Centre-Back": "Sigorta Stoper",
-    "Holding Wing-Back": "Tutucu Kanat Bek",
-    "Pressing Wing-Back": "Önde Basan Kanat Bek",
-    "Dropping Defensive Midfielder": "Derine İnen Ön Libero",
-    "Wide-Covering Defensive Midfielder": "Kenar Kapatıcı Ön Libero",
-    "Pressing Central Midfielder": "Baskıcı Merkez Orta Saha",
-    "Screening Central Midfielder": "Perdeleyici Merkez Orta Saha",
-    "Tracking Wide Midfielder": "Takipçi Kenar Orta Saha",
-    "Wide Outlet Midfielder": "Kenar Geçiş Oyuncusu",
-    "Tracking Attacking Midfielder": "Takipçi Ofansif Orta Saha",
-    "Central Outlet Attacking Midfielder": "Merkez Geçiş Oyun Kurucusu",
-    "Splitting Outlet Attacking Midfielder": "Savunma Arkası Çıkış Oyuncusu",
-    "Half-Space Winger": "İç Koridor Kanadı",
-    "Tracking Winger": "Takipçi Kanat",
-    "Inverting Outlet Winger": "İçe Kıvrılan Geçiş Kanadı",
-    "Tracking Centre Forward": "Takipçi Santrafor",
-    "Central Outlet Centre Forward": "Merkez Geçiş Santraforu",
-    "Splitting Outlet Centre Forward": "Savunma Arasını Yaran Santrafor",
-}
-TURKISH: dict[str, str] = _SEEN_IN_GAME | _UNVERIFIED
 
 
 BOTH = (IP, OOP)
@@ -186,10 +199,13 @@ _ROLE_ROWS: dict[str, list[tuple]] = {
         ("Ball-Playing Centre-Back", (IP,), "passing vision decisions"),
         ("No-Nonsense Centre-Back", (IP,), "heading strength tackling"),
         ("Advanced Centre-Back", (IP,), "passing dribbling decisions"),
-        ("Wide Centre-Back", (IP,), "pace passing positioning"),
+        ("Wide Centre-Back", BOTH, "pace passing positioning"),
         ("Overlapping Centre-Back", (IP,), "pace stamina crossing"),
         ("Stopping Centre-Back", (OOP,), "tackling strength decisions"),
         ("Covering Centre-Back", (OOP,), "pace positioning decisions"),
+        # Listede bu ikisinin özellikleri yok; merkezdeki eşlerine hız eklendi, bu projenin varsayımıdır.
+        ("Stopping Wide Centre-Back", (OOP,), "tackling pace strength"),
+        ("Covering Wide Centre-Back", (OOP,), "pace positioning marking"),
     ],
     "FB": [
         ("Full-Back", BOTH, "tackling marking positioning"),
@@ -242,7 +258,6 @@ _ROLE_ROWS: dict[str, list[tuple]] = {
     "W": [
         ("Winger", BOTH, "crossing dribbling pace", "same"),
         ("Inside Winger", (IP,), "dribbling passing off_the_ball", "opposite"),
-        ("Half-Space Winger", (IP,), "passing off_the_ball first_touch", "opposite"),
         ("Wide Playmaker", (IP,), "passing vision first_touch"),
         ("Wide Forward", (IP,), "finishing off_the_ball pace"),
         ("Inside Forward", (IP,), "finishing dribbling off_the_ball", "opposite"),
@@ -262,16 +277,14 @@ _ROLE_ROWS: dict[str, list[tuple]] = {
         ("Splitting Outlet Centre Forward", (OOP,), "pace off_the_ball finishing"),
     ],
 }
-# Topa sahipken birden çok mevkide seçilebilen roller: grup -> kendi listesine eklenenler. Kaynak oyun ekranı; ekranı
-# henüz görülmeyen kanat bek (WB) ve kenar orta saha (WM) için https://assman.ai/guides/fm-roles-explained.
+# Topa sahipken birden çok mevkide seçilebilen roller: grup -> kendi listesine eklenenler. Kaynak oyun ekranı; oyun
+# listesinde birlikte verilen bek / kanat bek ve OS / OOS kanat rollerini mevkilere ayırmak için https://assman.ai/guides/fm-roles-explained.
 _SHARED: dict[str, tuple[str, ...]] = {
     "FB": ("Wing-Back", "Inside Wing-Back", "Playmaking Wing-Back"),
     "MC": ("Attacking Midfielder", "Advanced Playmaker"),
     "AM": ("Channel Midfielder",),
     "WM": ("Winger", "Inside Winger", "Wide Playmaker"),
 }
-# Oyundaki kanat listesinde görülmedi; liste ekranda kesik olduğu için silinmedi ama önerilmez.
-NOT_OFFERED = frozenset({"Half-Space Winger"})
 ROLES: dict[str, Role] = {
     name: Role(name, (group, *(g for g, names in _SHARED.items() if name in names)), phases, tuple(key.split()), *extra)
     for group, rows in _ROLE_ROWS.items()
@@ -284,7 +297,7 @@ def roles_for(position: str, phase: str) -> list[str]:
     group = ROLE_GROUP[position]
     return [
         r.name for r in ROLES.values()
-        if phase in r.phases and r.name not in NOT_OFFERED and group in (r.groups if phase == IP else r.groups[:1])
+        if phase in r.phases and group in (r.groups if phase == IP else r.groups[:1])
     ]
 
 
@@ -498,11 +511,12 @@ def _oop_menus(formation: Formation, base: dict[str, str]) -> dict[str, tuple[st
     press, deep = base.get("lost") == "press", base.get("line") == "low"
     counter = base.get("won") == "counter" or deep
     stop, cover = "Centre-Back, Stopping Centre-Back", "Centre-Back, Covering Centre-Back"
+    outer = "Centre-Back, Wide Centre-Back, " + ("Covering" if deep else "Stopping") + " Wide Centre-Back"
     side = "Pressing" if press else "Holding"
     lone_striker = "Centre Forward, " + ("Tracking Centre Forward" if press or not counter else "Central Outlet Centre Forward")
     return {
         "GK": ("Goalkeeper, " + ("Line-Holding Keeper" if deep else "Sweeper Keeper"),),
-        "DC": (stop, cover) if formation.count("DC") == 2 else (stop, cover, stop),
+        "DC": (stop, cover) if formation.count("DC") == 2 else (outer, cover, outer),
         "DL": (f"Full-Back, {side} Full-Back",), "DR": (f"Full-Back, {side} Full-Back",),
         "WBL": (f"Wing-Back, {side} Wing-Back",), "WBR": (f"Wing-Back, {side} Wing-Back",),
         "DM": ("Defensive Midfielder, Screening Defensive Midfielder" + (", Dropping Defensive Midfielder" if deep else ""),

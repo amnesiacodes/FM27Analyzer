@@ -16,6 +16,10 @@ RADIUS = 2.7
 MAX_NAME = 15
 PHASES = ((IP, "Topa Sahipken"), (OOP, "Top Rakipteyken"))
 # Haritada yer açmak için uzun rol adlarının mevki kısmı kısaltılır: "Pres Yapan DOS" gibi.
+_SHORT_WORDS = {
+    "İç Koridorda Oynayan": "İç Koridor", "Geniş Alanda Oynayan": "Geniş Alan", "Geniş Bölgede Oynayan": "Geniş Bölge",
+    "Dar Alanda Oynayan": "Dar Alan",
+}
 _SHORT = {
     "Defansif Orta Saha": "DOS", "Ofansif Orta Saha": "OOS", "Merkez Orta Saha": "OS", "Kanat Oyuncusu": "Kanat",
 }
@@ -32,7 +36,8 @@ def short_name(name: str) -> str:
 
 
 def short_role(name: str) -> str:
-    name = name.replace("İç Koridorda Oynayan", "İç Koridor")
+    for long, short in _SHORT_WORDS.items():
+        name = name.replace(long, short)
     for long, short in _SHORT.items():
         if name.endswith(" " + long):
             return name.removesuffix(long) + short
@@ -65,7 +70,7 @@ def _player(ax, a: Assignment, phase: str) -> None:
     ax.text(x, y - 0.1, f"%{a.score:.0f}", color=INK, fontsize=10.5, fontweight="bold", ha="center", va="center", zorder=5)
     lines = [
         TextArea(short_name(a.player), textprops={"parse_math": False, "color": INK, "fontsize": 9.5, "fontweight": "bold"}),
-        TextArea(short_role(ROLES[a.role(phase)].label), textprops={"color": INK_SOFT, "fontsize": 9.5}),
+        TextArea(short_role(ROLES[a.role(phase)].label(phase)), textprops={"color": INK_SOFT, "fontsize": 9.5}),
     ]
     label = AnnotationBbox(
         VPacker(children=lines, align="center", pad=0, sep=2.5), (x, y - RADIUS - 0.9), box_alignment=(0.5, 1),

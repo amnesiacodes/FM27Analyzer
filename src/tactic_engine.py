@@ -836,6 +836,6 @@ def _rationale(lineup: list[Assignment], xi: float) -> str:
     return (
         f"Oyundaki 10 sistem, birlikte kullanılabilen dizilişlerle denendi; kadrona en uygun seçeneklerden biri bu. "
         f"İlk 11'in iki fazdaki rol uyumu ortalama %{xi:.0f}. En iyi eşleşme {best.player} "
-        f"({ROLES[best.ip_role].label}, %{best.score:.0f}), en zayıf halka {worst.position_label} mevkisinde "
+        f"({ROLES[best.ip_role].label(IP)}, %{best.score:.0f}), en zayıf halka {worst.position_label} mevkisinde "
         f"{worst.player} (%{worst.score:.0f})."
     )

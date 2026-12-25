@@ -58,24 +58,49 @@ def test_menus_only_use_roles_selectable_there():
                 assert menu and set(menu) <= set(roles_for(slot.position, phase)), (formation.name, slot, menu)
 
 
-@pytest.mark.parametrize("position,names", [
-    ("GK", "Kaleci, Ayağı İyi Kaleci, Risksiz Oynayan Kaleci"),
-    ("DL", "Standart Bek, Kanat Bek, İç Koridorda Oynayan Kanat Bek, Stoperleşen Bek, Oyun Kurucu Kanat Bek"),
-    ("DM", "Defansif Orta Saha, Derin Oyun Kurucu, İki Yönlü Orta Saha, Gizli Libero, İki Yönlü Oyun Kurucu"),
-    ("AMC", "Ofansif Orta Saha, Ofansif Oyun Kurucu, Serbest Oyuncu, İkinci Forvet, İç Merkez Orta Saha"),
-    ("AML", "Kanat Oyuncusu, Kanat Forvet, Oyun Kurucu Kanat, Dış Kanat Forvet, İç Kanat Oyuncusu"),
-    ("ST", "Yardımcı Forvet, Merkez Forvet, Pivot Santrafor, Fırsatçı Golcü, İç Forvet, Sahte 9"),
-])
-def test_roles_in_possession_match_the_game_screen(position, names):
-    assert {ROLES[r].label for r in roles_for(position, IP)} == set(names.split(", "))
+GAME_ROLES = {
+    IP: {
+        "GK": "Kaleci, Ayağı İyi Kaleci, Risksiz Oynayan Kaleci",
+        "DC": "Stoper, Topla Çıkan Stoper, Ayağı İyi Stoper, Çakılı Stoper, Kenar Stoper, Çizgiden Bindiren Stoper",
+        "DL": "Standart Bek, Kanat Bek, İç Koridorda Oynayan Kanat Bek, Stoperleşen Bek, Oyun Kurucu Kanat Bek",
+        "WBL": "Kanat Bek, Ofansif Bek, İç Koridorda Oynayan Kanat Bek, Oyun Kurucu Kanat Bek",
+        "DM": "Defansif Orta Saha, Derin Oyun Kurucu, İki Yönlü Orta Saha, Gizli Libero, İki Yönlü Oyun Kurucu",
+        "MC": "Merkez Orta Saha, Ofansif Orta Saha, Ofansif Oyun Kurucu, Geniş Alanda Oynayan Merkez Orta Saha, "
+              "İç Merkez Orta Saha, Oyun Kurucu Orta Saha",
+        "ML": "Kanat Orta Saha, Kanat Oyuncusu, Oyun Kurucu Kanat, İç Kanat Oyuncusu",
+        "AMC": "Ofansif Orta Saha, Ofansif Oyun Kurucu, Serbest Oyuncu, İkinci Forvet, İç Merkez Orta Saha",
+        "AML": "Kanat Oyuncusu, Kanat Forvet, Oyun Kurucu Kanat, Dış Kanat Forvet, İç Kanat Oyuncusu",
+        "ST": "Yardımcı Forvet, Merkez Forvet, Pivot Santrafor, Fırsatçı Golcü, İç Forvet, Sahte 9",
+    },
+    OOP: {
+        "GK": "Kaleci, Libero Kaleci, Çizgi Kalecisi",
+        "DC": "Stoper, Kesici Stoper, Alan Savunan Stoper, Kenar Stoper, Dar Alanda Oynayan Stoper, "
+              "Geniş Alanda Oynayan Stoper",
+        "DL": "Bek, Presçi Bek, Alan Savunan Bek",
+        "WBL": "Kanat Bek, Presçi Kanat Bek, Alan Savunan Kanat Bek",
+        "DM": "Defansif Orta Saha, İçeri Sarkan Defansif Orta Saha, Presçi Defansif Orta Saha, "
+              "Karşılayıcı Defansif Orta Saha, Geniş Alanda Oynayan Defansif Orta Saha",
+        "MC": "Merkez Orta Saha, Presçi Merkez Orta Saha, Markajcı Merkez Orta Saha, Geniş Bölgede Oynayan Merkez Orta Saha",
+        "ML": "Dış Kanat Orta Saha, Çalışkan Dış Orta Saha, Pres Kırıcı Dış Orta Saha",
+        "AML": "Kanat Oyuncusu, Takipçi Kanat, İç Koridorda Bekleyen Kanat, Hareketli Kanat Oyuncusu",
+        "AMC": "Ofansif Orta Saha, Takipçi Ofansif Orta Saha, Pres Kırıcı Merkez Ofansif Orta Saha, Hareketli Ofansif Orta Saha",
+        "ST": "Merkez Forvet, Takipçi Forvet, Bağlantı Oyuncusu, Hareketli Forvet",
+    },
+}
 
 
-def test_outer_slots_have_extra_roles():
-    """Üçlü savunmanın kenar stoperleri ve kenardaki merkez orta sahalar oyunda ek rol alır."""
-    assert {ROLES[r].label for r in roles_for("DC", IP)} >= {
-        "Stoper", "Topla Çıkan Stoper", "Ayağı İyi Stoper", "Çakılı Stoper"}
-    assert {ROLES[r].label for r in roles_for("MC", IP)} >= {
-        "Merkez Orta Saha", "Ofansif Orta Saha", "Ofansif Oyun Kurucu", "İç Merkez Orta Saha", "Oyun Kurucu Orta Saha"}
+@pytest.mark.parametrize("phase,position", [(phase, position) for phase, rows in GAME_ROLES.items() for position in rows])
+def test_roles_match_the_game(phase, position):
+    assert {ROLES[r].label(phase) for r in roles_for(position, phase)} == set(GAME_ROLES[phase][position].split(", "))
+
+
+def test_every_role_can_be_recommended():
+    offered = {IP: set(), OOP: set()}
+    for system, ip, oop in COMBINATIONS:
+        for formation, phase in ((ip, IP), (oop, OOP)):
+            offered[phase] |= {role for menu in role_menus(formation, phase, system) for role in menu}
+    for phase, names in offered.items():
+        assert names == {r.name for r in ROLES.values() if phase in r.phases}
 
 
 @pytest.fixture(scope="module")

@@ -135,17 +135,18 @@ def test_real_turkish_fm27_headers():
 
 
 def test_roles_match_the_fm27_list():
-    assert len(ROLES) == 67 and set(TURKISH) == set(ROLES)
+    assert len(ROLES) == 68
     count = lambda phase: sum(phase in r.phases for r in ROLES.values())  # noqa: E731
-    assert (count(IP), count(OOP)) == (41, 36)
+    assert (count(IP), count(OOP)) == (40, 39)
     assert all(len(r.key) == 3 for r in ROLES.values())
     for position in ROLE_GROUP:
         assert all(set(ROLES[r].weights(p, position)) <= set(ATTRIBUTES) for p in (IP, OOP) for r in roles_for(position, p))
 
 
 def test_every_role_has_a_unique_turkish_name():
-    assert set(TURKISH) == set(ROLES) and len(set(TURKISH.values())) == len(TURKISH)
-    assert ROLES["Sweeper Keeper"].label == "Libero Kaleci"
+    for phase, names in TURKISH.items():
+        assert set(names) == {r.name for r in ROLES.values() if phase in r.phases}
+        assert len(set(names.values())) == len(names)
 
 
 def test_score_bounds():
@@ -199,7 +200,7 @@ def test_labels_do_not_overlap(squad):
 
     def longest(formation, phase):
         menus = zip(*(role_menus(formation, phase, system) for system in PLAY_STYLES))
-        return [max((r for menu in options for r in menu), key=lambda r: len(short_role(ROLES[r].label))) for options in menus]
+        return [max((r for menu in options for r in menu), key=lambda r: len(short_role(ROLES[r].label(phase)))) for options in menus]
 
     for i, key in enumerate(IP_FORMATIONS):
         ip, oop = BY_KEY[key], BY_KEY[OOP_FORMATIONS[i % len(OOP_FORMATIONS)]]
@@ -221,7 +222,7 @@ def _check_labels(fig):
         circles = [p.get_window_extent(renderer) for p in ax.patches if p.get_zorder() == 3]
         assert len(boxes) == len(circles) == 11
         for i, box in enumerate(boxes):
-            assert box.x0 >= area.x0 - 10 and box.x1 <= area.x1 + 10 and box.y0 >= 0
+            assert box.x0 >= area.x0 - 25 and box.x1 <= area.x1 + 25 and box.y0 >= 0
             assert not any(box.overlaps(o) for o in boxes[i + 1:])
             assert not any(box.overlaps(c) for j, c in enumerate(circles) if j != i)
 

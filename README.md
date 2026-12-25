@@ -143,15 +143,14 @@ Ağırlıklar ve eşikler bu projenin varsayımıdır; Sports Interactive resmi 
 ## Roller
 
 FM27'de görev (Savunma/Destek/Hücum) yok. Her oyuncu topa sahipken ve top rakipteyken için ayrı rol alıyor.
-Topa sahipken rolleri ve Türkçe adları oyunun rol ekranından, ekranı henüz görülmeyen kanat bek ve kenar orta saha
-rolleri [AssMan rehberinden](https://assman.ai/guides/fm-roles-explained), üçer anahtar özellik
+İki fazın rolleri ve Türkçe adları oyundan alındı; bek ile kanat bekin, kenar orta saha ile kanadın rolleri
+[AssMan rehberine](https://assman.ai/guides/fm-roles-explained) göre ayrıldı. Üçer anahtar özellik
 [Wonderkid Finder listesinden](https://wonderkidfinder.com/fm27/roles/) geliyor. Dizilişler oyunun "Hepsi" sekmeleriyle
 aynıdır. Oyun sistemlerinin varsayılan ayarları, takım talimatlarının İngilizce adları ve seçenekleri
 [FM27 taktik rehberi](https://allthings.how/fm27-how-tactics-work/), [FootballGPT](https://footballgpt.co/fm/fm27/tactics)
 ve [FM26 talimat rehberi](https://www.fmscout.com/a-fm26-team-instructions-guide.html) ile karşılaştırıldı.
 
-Top rakipteyken rollerinin Türkçe adları oyun ekranından henüz doğrulanmadı; `src/roles_config.py` içindeki
-`_UNVERIFIED` sözlüğünde durur ve oradan değiştirilebilir.
+Rol adları `src/roles_config.py` içindeki `TURKISH` sözlüğünden değiştirilebilir.
 
 ## Proje yapısı
 
