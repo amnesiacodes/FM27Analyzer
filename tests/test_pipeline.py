@@ -14,14 +14,14 @@ from src.exports import latest_export
 from src.instructions_config import SETTINGS
 from src.parser import ATTRIBUTES, MissingAttributesError, SquadParseError, parse_positions, parse_squad, to_attribute
 from src.roles_config import (
-    BY_KEY, GAME_KEYS, IP, IP_FORMATIONS, KEY, OOP, OOP_FORMATIONS, PLAY_STYLES, ROLE_GROUP, ROLES,
+    BY_KEY, GAME_KEYS, IP, IP_FORMATIONS, KEY, OOP, OOP_FORMATIONS, PLAY_STYLES, POSITION_WEIGHTS, ROLE_GROUP, ROLES,
     TURKISH, role_menus, roles_for,
 )
 from src.tactic_engine import choose_tactics
 from src import visualizer
 from src.visualizer import draw_tactic, phase_svg, short_role
 
-from .squads import best_tactics
+from .squads import best_tactics, confirm
 
 ROOT = Path(__file__).parent.parent
 SAMPLE = ROOT / "data" / "sample_squad.html"
@@ -148,10 +148,28 @@ def test_roles_match_the_fm27_list():
 
 def test_key_attributes_seen_in_the_game_win_for_their_phase_only():
     role, seen = ROLES["Wide Midfielder"], {"decisions", "teamwork", "work_rate", "acceleration"}
-    keys = lambda phase: {name for name, w in role.weights(phase, "MR").items() if w == KEY}  # noqa: E731
+    keys = lambda phase: {name for name, w in role.weights(phase, "MR").items() if w >= KEY}  # noqa: E731
     assert role.label(OOP) == "Çalışkan Kanat Oyuncusu" and keys(OOP) == seen
     assert keys(IP) == {"work_rate", "crossing", "stamina"}
     assert all(name in ROLES and phase in ROLES[name].phases for phase, name in GAME_KEYS)
+
+
+def test_attribute_weights_follow_the_position():
+    """Aynı özellik mevkiye göre farklı sayılır ve fizik, topa sahipken de orta sahanın puanına girer."""
+    assert set(POSITION_WEIGHTS) == set(ROLE_GROUP.values())
+    assert all(set(weights) <= set(ATTRIBUTES) and max(weights.values()) < KEY for weights in POSITION_WEIGHTS.values())
+    weight = lambda role, phase, position, name: ROLES[role].weights(phase, position).get(name, 0)  # noqa: E731
+    assert weight("Half-Back", IP, "DM", "stamina") > 0 and weight("Half-Back", IP, "DM", "strength") > 0
+    assert POSITION_WEIGHTS["DM"]["tackling"] > POSITION_WEIGHTS["MC"]["tackling"] > POSITION_WEIGHTS["ST"]["tackling"]
+    assert POSITION_WEIGHTS["DM"]["work_rate"] > POSITION_WEIGHTS["ST"]["work_rate"]
+    assert not weight("Centre Forward", IP, "ST", "marking") and not weight("Defensive Midfielder", OOP, "DM", "finishing")
+
+
+def test_fit_midfielder_beats_the_technical_one_in_front_of_the_defence():
+    base = {**dict.fromkeys(ATTRIBUTES, 13), "positions": ["DM", "MC"], "main": ["DM"], "foot": "R"}
+    technical = base | {"passing": 17, "technique": 16, "first_touch": 16, "stamina": 8, "strength": 6, "pace": 8, "acceleration": 9}
+    fit = base | {"passing": 14, "stamina": 17, "work_rate": 16, "tackling": 16}
+    assert best_pair(fit, "DM").score > best_pair(technical, "DM").score
 
 
 def test_every_role_has_a_unique_turkish_name():
@@ -165,6 +183,40 @@ def test_score_bounds():
     assert role_score(top, "Poacher", IP, "ST") == 100
     assert role_score({**top, **dict.fromkeys(ATTRIBUTES, 0)}, "Poacher", IP, "ST") == 0
     assert best_pair(top, "ST").score == 100
+
+
+def test_playing_away_from_the_best_position_costs_points():
+    base = {**dict.fromkeys(ATTRIBUTES, 15), "positions": ["MC", "AMC", "ST"], "foot": "R"}
+    ten = {**base, "main": ["AMC"]}
+    assert best_pair(ten, "AMC").score == best_pair(base, "AMC").score == 75
+    assert best_pair(base, "ST").score == 75  # sütun yoksa oynayabildiği mevkiler eşit
+    assert 69 <= best_pair(ten, "ST").score < 75
+    assert best_pair({**ten, "positions": ["AMC"]}, "ST").score < 0.8 * 75  # hiç oynayamadığı mevkide kayıp çok daha büyük
+
+
+@pytest.mark.parametrize("text,amount", [
+    ("£918B aylık", 918_000), ("£1,5B aylık", 1_500), ("£150K p/w", 150_000), ("£1,250 p/w", 1_250), ("€20M - €30M", 25_000_000),
+    ("4.0-5.0", 4.5), ("3.5", 3.5), ("-", 0), ("", 0),
+])
+def test_amounts(text, amount):
+    assert parser.parse_amount(text) == amount
+
+
+def test_best_position_column_is_optional(squad):
+    assert all(main == [] for main in squad["main"])
+    soup = BeautifulSoup(SAMPLE.read_text("utf-8"), "lxml")
+    for i, row in enumerate(soup.find("table").find_all("tr")):
+        cell = soup.new_tag("td")
+        cell.string = "En İyi Mev" if i == 0 else row.find_all(["td", "th"])[index_of(soup, "position")].get_text()
+        row.append(cell)
+    parsed = parse_squad(str(soup))
+    assert "En İyi Mev" not in parsed.unknown_headers
+    assert parsed.df["main"].tolist() == parsed.df["positions"].tolist()
+
+
+def index_of(soup: BeautifulSoup, key: str) -> int:
+    header = [c.get_text(" ", strip=True) for c in soup.find("table").find("tr").find_all(["td", "th"])]
+    return next(i for i, title in enumerate(header) if title in parser.META[key])
 
 
 def test_two_distinct_plans(squad):
@@ -259,6 +311,7 @@ def test_app_opens_newest_export(tmp_path, monkeypatch):
     assert latest_export().name == "yeni.html"
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
     app.sidebar.button[0].click().run()
+    confirm(app)
     assert not app.exception and not app.error and len(app.tabs) == 8
     assert "yeni.html" in app.sidebar.success[0].value
 
@@ -275,6 +328,7 @@ def test_app_runs_with_sample():
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
     assert not app.exception and app.info
     app.sidebar.button[0].click().run()
+    confirm(app)
     assert not app.exception and not app.error
     assert [t.label for t in app.tabs if t.label.startswith("Plan")] == ["Plan A (Ana Taktik)", "Plan B (Alternatif Taktik)"]
     app.multiselect[0].select("Can Özdemir").run()

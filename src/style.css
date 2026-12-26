@@ -28,7 +28,8 @@ strong { font-weight: 600; color: var(--color-heading); }
 
 /* Düğmeler */
 [data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primary"] p { color: var(--color-canvas) !important; font-weight: 550; }
-[data-testid="stBaseButton-primary"]:hover { background: #fff; border-color: #fff; }
+[data-testid="stBaseButton-primary"]:disabled p { color: var(--color-muted) !important; }
+[data-testid="stBaseButton-primary"]:not(:disabled):hover { background: #fff; border-color: #fff; }
 [data-testid="stBaseButton-secondary"], [data-testid="stPopoverButton"] {
   background: var(--color-soft-wash); border-color: var(--color-edge); color: var(--color-body);
 }
@@ -37,10 +38,11 @@ strong { font-weight: 600; color: var(--color-heading); }
 }
 
 /* Yüzen paneller */
-.st-key-summary, .st-key-strengths, .st-key-weaknesses, [class*="st-key-setup-"], [class*="st-key-card-"] {
+.st-key-summary, .st-key-formations, .st-key-strengths, .st-key-weaknesses, [class*="st-key-setup-"], [class*="st-key-card-"] {
   background: var(--color-panel); border: 1px solid var(--color-edge) !important; border-radius: 12px;
 }
-.st-key-summary, [class*="st-key-setup-"] { padding: 1.25rem 1.5rem; }
+.st-key-summary, .st-key-formations, [class*="st-key-setup-"] { padding: 1.25rem 1.5rem; }
+.st-key-formations [data-testid="stRadio"] > label p { color: var(--color-heading); font-size: 1.15rem; font-weight: 550; }
 /* Dar pencerede yazılar "…" ile kesilmesin, alt satıra insin */
 :is(.st-key-summary, [class*="st-key-setup-"]) :is([data-testid="stMetricValue"], [data-testid="stMetricLabel"]) :is(div, p) {
   white-space: normal; overflow: visible; line-height: 1.2; overflow-wrap: break-word;
@@ -59,7 +61,10 @@ strong { font-weight: 600; color: var(--color-heading); }
 [class*="st-key-weak-"] { background: linear-gradient(100deg, var(--color-proof-blue), var(--color-proof-lilac)); }
 [class*="st-key-why-"] :is(p, li, strong), [class*="st-key-weak-"] :is(p, li, strong) { color: var(--color-canvas); }
 [class*="st-key-why-"] [data-testid="stMarkdownContainer"]:last-child p:last-child { text-wrap: pretty; }
-[class*="st-key-why-"] [data-testid="stElementContainer"]:last-child p { font-size: 1.27rem; line-height: 1.35; letter-spacing: -.015em; font-weight: 500; }
+[class*="st-key-why-"] [data-testid="stElementContainer"]:nth-child(2) p { font-size: 1.27rem; line-height: 1.35; letter-spacing: -.015em; font-weight: 500; }
+
+/* Seçilen oyuncu etiketleri açık zeminde koyu yazıyla */
+[data-testid="stMultiSelectTagsContainer"] [data-tag] :is(span, button, svg) { color: var(--color-canvas); }
 
 /* Saha haritalarının cihaz çerçevesi */
 [class*="st-key-frame-"] {
