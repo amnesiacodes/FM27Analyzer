@@ -5,14 +5,17 @@ sahipken (IP), biri top rakipteyken (OOP). Rol adları, mevkileri ve üçer anah
 https://wonderkidfinder.com/fm27/roles/ listesinden alınmıştır. Oyundaki rol ekranında görülen
 "Önemli Özellikler" bu listeden üstün gelir (GAME_KEYS).
 
-Anahtar özellikler 3x sayılır. 1.5x sayılan destek özellikleri ile fazların mevkilere
-göre payı bu projenin varsayımıdır; Sports Interactive resmi katsayı yayımlamaz.
+Her özelliğin ağırlığı mevkiye göre değişir (POSITION_WEIGHTS). Rakamlar oyunun resmi editöründeki güncel yetenek (CA)
+ağırlıklarıdır: https://www.fmscout.com/a-guide-to-current-ability-in-football-manager.html (FM21 tablosu; FM27 için
+yayımlanmış tablo yok). Editör bu ağırlıkları yetenek puanı için kullanır, sahadaki etkiyi birebir ölçmez.
+Rolün anahtar özelliklerine eklenen pay (KEY), özelliklerin fazlara ayrılması ve fazların mevkilere göre payı bu
+projenin varsayımıdır.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-KEY, PREFERABLE = 3.0, 1.5
+KEY = 15.0  # rolün anahtar özelliğine, mevkideki ağırlığının üstüne eklenir
 IP, OOP = "ip", "oop"
 
 POSITION_LABELS = {
@@ -49,28 +52,58 @@ ROLE_GROUP = {
     "MR": "WM", "ML": "WM", "AMC": "AM", "AMR": "W", "AML": "W", "ST": "ST",
 }
 
-# grup -> (topa sahipken destek özellikleri, top rakipteyken destek özellikleri, topa sahip fazın puandaki payı)
-_SUPPORT: dict[str, tuple[str, str, float]] = {
-    "GK": ("kicking throwing passing first_touch composure concentration",
-           "aerial_reach command_of_area one_on_ones communication agility concentration anticipation", 0.3),
-    "DC": ("passing first_touch composure decisions concentration heading jumping strength",
-           "marking tackling positioning heading jumping strength anticipation concentration bravery pace", 0.35),
-    "FB": ("passing crossing first_touch technique decisions teamwork stamina pace",
-           "marking tackling positioning anticipation concentration work_rate stamina pace", 0.45),
-    "WB": ("crossing dribbling technique first_touch off_the_ball teamwork acceleration pace stamina",
-           "marking tackling positioning anticipation concentration work_rate stamina acceleration pace", 0.5),
-    "DM": ("passing first_touch technique composure decisions teamwork",
-           "tackling marking positioning anticipation concentration teamwork work_rate stamina strength", 0.45),
-    "MC": ("passing first_touch technique vision composure decisions teamwork off_the_ball",
-           "tackling positioning anticipation concentration teamwork work_rate stamina", 0.5),
-    "WM": ("crossing dribbling technique first_touch passing off_the_ball acceleration pace",
-           "work_rate stamina teamwork positioning concentration tackling marking", 0.6),
-    "AM": ("first_touch technique passing composure decisions off_the_ball flair agility",
-           "work_rate stamina teamwork anticipation concentration acceleration", 0.7),
-    "W": ("dribbling technique first_touch off_the_ball flair agility acceleration pace",
-          "work_rate stamina teamwork anticipation acceleration pace", 0.7),
-    "ST": ("finishing first_touch technique composure off_the_ball anticipation acceleration",
-           "work_rate stamina teamwork anticipation off_the_ball acceleration aggression", 0.75),
+# Topa sahip fazın oyuncu puanındaki payı
+_IP_SHARE = {
+    "GK": 0.3, "DC": 0.35, "FB": 0.45, "WB": 0.5, "DM": 0.45, "MC": 0.5, "WM": 0.6, "AM": 0.7, "W": 0.7, "ST": 0.75,
+}
+
+# Özellik -> mevki gruplarına göre ağırlık. Editörde 0 olanlar (agresiflik, kararlılık, özel yetenek, doğal form) ile
+# mevkiyi anlatmayan duran top özellikleri ve liderlik yazılmaz; bir rolün anahtarıysa yalnızca KEY alırlar.
+_GROUPS = ("GK", "FB", "DC", "WB", "DM", "WM", "MC", "W", "AM", "ST")
+_EDITOR_WEIGHTS = {
+    "crossing": (0, 2, 1, 3, 1, 5, 1, 5, 1, 2),
+    "dribbling": (0, 1, 1, 2, 2, 3, 2, 5, 3, 5),
+    "finishing": (0, 1, 1, 1, 2, 2, 2, 2, 3, 8),
+    "first_touch": (1, 3, 2, 3, 4, 4, 6, 5, 5, 6),
+    "heading": (1, 2, 5, 1, 1, 1, 1, 1, 1, 6),
+    "long_shots": (0, 1, 1, 1, 3, 2, 3, 2, 3, 2),
+    "marking": (0, 3, 8, 2, 3, 1, 3, 1, 1, 1),
+    "passing": (3, 2, 2, 3, 4, 3, 6, 2, 4, 2),
+    "tackling": (0, 4, 5, 3, 7, 2, 3, 2, 2, 1),
+    "technique": (1, 2, 1, 3, 3, 4, 4, 4, 5, 4),
+    "anticipation": (3, 3, 5, 3, 5, 3, 3, 3, 3, 5),
+    "bravery": (6, 2, 2, 1, 1, 1, 1, 1, 1, 1),
+    "composure": (2, 2, 2, 2, 2, 3, 3, 3, 3, 6),
+    "concentration": (6, 4, 4, 3, 3, 2, 2, 2, 2, 2),
+    "decisions": (10, 7, 10, 5, 8, 5, 7, 5, 6, 5),
+    "off_the_ball": (0, 1, 1, 2, 1, 2, 3, 2, 3, 6),
+    "positioning": (5, 4, 8, 3, 5, 1, 3, 1, 2, 2),
+    "teamwork": (2, 2, 1, 2, 2, 2, 2, 2, 2, 1),
+    "vision": (1, 2, 1, 2, 4, 3, 6, 3, 6, 2),
+    "work_rate": (1, 2, 2, 2, 4, 3, 3, 3, 3, 2),
+    "acceleration": (6, 7, 6, 8, 6, 8, 6, 10, 9, 10),
+    "agility": (8, 6, 6, 5, 6, 6, 6, 6, 6, 6),
+    "balance": (2, 2, 2, 2, 2, 2, 2, 2, 2, 2),
+    "jumping": (1, 2, 6, 1, 1, 1, 1, 1, 1, 5),
+    "pace": (3, 5, 5, 6, 4, 6, 5, 10, 7, 7),
+    "stamina": (1, 6, 3, 7, 4, 5, 6, 7, 6, 6),
+    "strength": (4, 4, 6, 4, 5, 3, 4, 3, 3, 6),
+}
+_KEEPER_WEIGHTS = {
+    "aerial_reach": 6, "command_of_area": 6, "communication": 5, "handling": 8, "kicking": 5, "one_on_ones": 4,
+    "reflexes": 8, "throwing": 3,
+}
+POSITION_WEIGHTS: dict[str, dict[str, float]] = {
+    group: {name: float(row[i]) for name, row in _EDITOR_WEIGHTS.items() if row[i]} for i, group in enumerate(_GROUPS)
+}
+POSITION_WEIGHTS["GK"] |= {name: float(weight) for name, weight in _KEEPER_WEIGHTS.items()}
+
+# Yalnızca tek fazda sayılanlar; fizik ve kalan zihinsel özellikler iki fazda da sayılır.
+_PHASE_ONLY = {
+    IP: {"crossing", "dribbling", "finishing", "first_touch", "long_shots", "passing", "technique", "composure",
+         "off_the_ball", "vision", "kicking", "throwing"},
+    OOP: {"marking", "tackling", "positioning", "bravery", "aerial_reach", "command_of_area", "communication", "handling",
+          "one_on_ones", "reflexes"},
 }
 
 
@@ -89,13 +122,17 @@ class Role:
         return GAME_KEYS.get((phase, self.name), self.key)
 
     def weights(self, phase: str, position: str) -> dict[str, float]:
-        support = _SUPPORT[ROLE_GROUP[position]][0 if phase == IP else 1].split()
-        return {**dict.fromkeys(support, PREFERABLE), **dict.fromkeys(self.key_attributes(phase), KEY)}
+        """Özelliğin mevkideki ağırlığı; rolün anahtar özelliklerinde üstüne KEY eklenir."""
+        other = _PHASE_ONLY[OOP if phase == IP else IP]
+        weights = {a: w for a, w in POSITION_WEIGHTS[ROLE_GROUP[position]].items() if a not in other}
+        for attribute in self.key_attributes(phase):
+            weights[attribute] = weights.get(attribute, 0.0) + KEY
+        return weights
 
 
 def ip_share(position: str) -> float:
     """Oyuncu puanında topa sahipkenki rolün payı."""
-    return _SUPPORT[ROLE_GROUP[position]][2]
+    return _IP_SHARE[ROLE_GROUP[position]]
 
 
 # Oyundaki Türkçe adlar; aynı rolün adı iki fazda farklı olabilir. Kaynak proje sahibinin oyundan çıkardığı liste ve

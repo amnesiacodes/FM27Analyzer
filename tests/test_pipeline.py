@@ -14,7 +14,7 @@ from src.exports import latest_export
 from src.instructions_config import SETTINGS
 from src.parser import ATTRIBUTES, MissingAttributesError, SquadParseError, parse_positions, parse_squad, to_attribute
 from src.roles_config import (
-    BY_KEY, GAME_KEYS, IP, IP_FORMATIONS, KEY, OOP, OOP_FORMATIONS, PLAY_STYLES, ROLE_GROUP, ROLES,
+    BY_KEY, GAME_KEYS, IP, IP_FORMATIONS, KEY, OOP, OOP_FORMATIONS, PLAY_STYLES, POSITION_WEIGHTS, ROLE_GROUP, ROLES,
     TURKISH, role_menus, roles_for,
 )
 from src.tactic_engine import choose_tactics
@@ -148,10 +148,28 @@ def test_roles_match_the_fm27_list():
 
 def test_key_attributes_seen_in_the_game_win_for_their_phase_only():
     role, seen = ROLES["Wide Midfielder"], {"decisions", "teamwork", "work_rate", "acceleration"}
-    keys = lambda phase: {name for name, w in role.weights(phase, "MR").items() if w == KEY}  # noqa: E731
+    keys = lambda phase: {name for name, w in role.weights(phase, "MR").items() if w >= KEY}  # noqa: E731
     assert role.label(OOP) == "Çalışkan Kanat Oyuncusu" and keys(OOP) == seen
     assert keys(IP) == {"work_rate", "crossing", "stamina"}
     assert all(name in ROLES and phase in ROLES[name].phases for phase, name in GAME_KEYS)
+
+
+def test_attribute_weights_follow_the_position():
+    """Aynı özellik mevkiye göre farklı sayılır ve fizik, topa sahipken de orta sahanın puanına girer."""
+    assert set(POSITION_WEIGHTS) == set(ROLE_GROUP.values())
+    assert all(set(weights) <= set(ATTRIBUTES) and max(weights.values()) < KEY for weights in POSITION_WEIGHTS.values())
+    weight = lambda role, phase, position, name: ROLES[role].weights(phase, position).get(name, 0)  # noqa: E731
+    assert weight("Half-Back", IP, "DM", "stamina") > 0 and weight("Half-Back", IP, "DM", "strength") > 0
+    assert POSITION_WEIGHTS["DM"]["tackling"] > POSITION_WEIGHTS["MC"]["tackling"] > POSITION_WEIGHTS["ST"]["tackling"]
+    assert POSITION_WEIGHTS["DM"]["work_rate"] > POSITION_WEIGHTS["ST"]["work_rate"]
+    assert not weight("Centre Forward", IP, "ST", "marking") and not weight("Defensive Midfielder", OOP, "DM", "finishing")
+
+
+def test_fit_midfielder_beats_the_technical_one_in_front_of_the_defence():
+    base = {**dict.fromkeys(ATTRIBUTES, 13), "positions": ["DM", "MC"], "main": ["DM"], "foot": "R"}
+    technical = base | {"passing": 17, "technique": 16, "first_touch": 16, "stamina": 8, "strength": 6, "pace": 8, "acceleration": 9}
+    fit = base | {"passing": 14, "stamina": 17, "work_rate": 16, "tackling": 16}
+    assert best_pair(fit, "DM").score > best_pair(technical, "DM").score
 
 
 def test_every_role_has_a_unique_turkish_name():

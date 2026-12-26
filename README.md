@@ -126,8 +126,12 @@ ekleyebilirsin.
 
 ## Puanlar nasıl hesaplanıyor?
 
-- **Rol uyumu (0-100):** Anahtar özellikler 3x, mevkinin destek özellikleri 1.5x ağırlıkla ortalanır ve 20'ye
-  bölünür. Oyuncunun puanı, topa sahipkenki ve top rakipteykenki rolünün mevkiye göre ağırlıklı ortalamasıdır.
+- **Rol uyumu (0-100):** Her özelliğin ağırlığı mevkiye göre değişir. Örneğin top kapma defansif orta sahada 7, merkez
+  orta sahada 3, santraforda 1'dir; dayanıklılık bekte 6, stoperde 3'tür. Rakamlar oyunun resmi editöründeki
+  [mevki ağırlıklarıdır](https://www.fmscout.com/a-guide-to-current-ability-in-football-manager.html) (FM21 tablosu, FM27
+  için yayımlanmış bir tablo bulunamadı). Rolün anahtar özelliklerine 15 eklenir. Top kapma gibi savunma özellikleri
+  yalnızca top rakipteyken, pas gibi hücum özellikleri yalnızca topa sahipken, fizik ise iki fazda da sayılır. 15 sayısı ve
+  bu ayrım projenin varsayımıdır. Oyuncunun puanı, topa sahipkenki ve top rakipteykenki rolünün mevkiye göre ağırlıklı ortalamasıdır.
   Oynayamadığı mevkiye yazılan oyuncunun puanı belirgin düşer.
 - **En iyi mevki:** Dosyada **En İyi Mev** (Best Pos) sütunu varsa oyuncu, oynayabildiği ama en iyi mevkisi olmayan
   yerde de uzaklığa göre en çok %8 puan kaybeder. Örneğin en iyi mevkisi ofansif orta saha olan oyuncu santraforda %5

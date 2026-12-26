@@ -11,6 +11,8 @@ Her sürümde kullanıcıyı etkileyen değişiklikler, en yenisi üstte.
 
 ### Değişen
 
+- **Özellik ağırlıkları mevkiye göre:** Aynı özellik artık her mevkide farklı sayılıyor; rakamlar oyunun resmi editöründen.
+  Fizik, topa sahipken de hesaba giriyor. Bu yüzden oyuncu puanları önceki sürümle birebir karşılaştırılamaz.
 - **En iyi mevki hesaba katılıyor:** Dosyada "En İyi Mev" sütunu varsa oyuncu en iyi mevkisi dışında oynatılınca puan
   kaybediyor. Hiç oynayamadığı mevkide kayıp eskisinden daha büyük.
 - **Kadro derinliği daha gerçekçi:** Bir oyuncu en iyi mevkisinde tam, yan mevkilerinde yarım sayılıyor. Yan mevkileri çok
