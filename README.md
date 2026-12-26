@@ -120,29 +120,50 @@ Bunu resmi olmayan topluluk eklentileri yapıyor:
 Bu eklentiler oyuna BepInEx ile kod yükler; kurup kurmamak senin kararın.
 
 Dosyada **İsim** ve **Mevki** sütunları ile en az 15 özellik sütunu olmalı. **Tercih Edilen Ayak** sütunu
-varsa kanat rolleri ona göre puanlanır. Başlıklar İngilizce veya Türkçe olabilir. Tanınmayan sütunlar
+varsa kanat rolleri ona göre, **En İyi Mev** sütunu varsa mevki puanları ona göre hesaplanır. Başlıklar İngilizce veya Türkçe olabilir. Tanınmayan sütunlar
 uygulamadaki "Dosya notları" bölümünde listelenir; yeni bir yazımı `src/parser.py` içindeki sözlüklere
 ekleyebilirsin.
 
 ## Puanlar nasıl hesaplanıyor?
 
-- **Rol uyumu (0-100):** Anahtar özellikler 3x, mevkinin destek özellikleri 1.5x ağırlıkla ortalanır ve 20'ye
-  bölünür. Oyuncunun puanı, topa sahipkenki ve top rakipteykenki rolünün mevkiye göre ağırlıklı ortalamasıdır.
-  Doğal mevkisi dışında oynayan oyuncunun puanı düşer.
+- **Rol uyumu (0-100):** Her özelliğin ağırlığı mevkiye göre değişir. Örneğin top kapma defansif orta sahada 7, merkez
+  orta sahada 3, santraforda 1'dir; dayanıklılık bekte 6, stoperde 3'tür. Rakamlar oyunun resmi editöründeki
+  [mevki ağırlıklarıdır](https://www.fmscout.com/a-guide-to-current-ability-in-football-manager.html) (FM21 tablosu, FM27
+  için yayımlanmış bir tablo bulunamadı). Rolün anahtar özelliklerine 15 eklenir. Top kapma gibi savunma özellikleri
+  yalnızca top rakipteyken, pas gibi hücum özellikleri yalnızca topa sahipken, fizik ise iki fazda da sayılır. 15 sayısı ve
+  bu ayrım projenin varsayımıdır. Oyuncunun puanı, topa sahipkenki ve top rakipteykenki rolünün mevkiye göre ağırlıklı ortalamasıdır.
+  Oynayamadığı mevkiye yazılan oyuncunun puanı belirgin düşer.
+- **En iyi mevki:** Dosyada **En İyi Mev** (Best Pos) sütunu varsa oyuncu, oynayabildiği ama en iyi mevkisi olmayan
+  yerde de uzaklığa göre en çok %8 puan kaybeder. Örneğin en iyi mevkisi ofansif orta saha olan oyuncu santraforda %5
+  kaybeder. Sütun yoksa oynayabildiği bütün mevkiler eşit sayılır.
 - **`-` olan özellikler** 0 yazılır ve "bilinmiyor" sayılır. `12-15` gibi aralıkların ortası alınır.
 - **İlk 11:** Toplam uyumu en yüksek yapan dağılım seçilir. Bu yüzden bir oyuncu tek başına en iyi olduğu
   mevki yerine takıma daha çok kazandırdığı mevkiye yazılabilir.
-- **Taktik puanı:** %70 ilk 11, %20 kadronun oyun sistemine uygunluğu, %10 yedek kalitesi, artı kadro derinliği puanı.
+- **Taktik puanı:** %70 ilk 11, %20 kadronun oyun sistemine uygunluğu, %10 yedek kalitesi, artı kadro derinliği
+  ve yıldız oyuncu puanı.
 - **Kadro derinliği:** En iyi 11 oyuncunun ortalamasına 6 puandan yakın olan oyuncu "ilk 11 seviyesinde" sayılır.
-  Forvet, kanat/ofansif orta saha ve merkez orta sahada bu oyuncuların sayısı beklenenden fazlaysa o mevkiyi çok
-  kullanan dizilişler puan kazanır, az kullananlar kaybeder (en çok 4 puan). Örneğin 3-4 iyi forvet çift forvetli
-  dizilişleri öne çıkarır.
+  Forvet, kanat, 10 numara (ofansif orta saha) ve merkez orta sahada bu oyuncuların sayısı beklenenden fazlaysa o
+  mevkiyi çok kullanan dizilişler puan kazanır, az kullananlar kaybeder (en çok 4 puan). Birden çok mevkide oynayabilen
+  oyuncu en iyi mevkisinde tam, ötekilerde yarım sayılır. Örneğin 3-4 iyi forvet çift forvetli dizilişleri öne çıkarır. Bu seviyede en az 4 tane
+  10 numara varsa 10 numarasız dizilişler, başka uygun seçenek varken önerilmez.
+- **Takımın yıldızları:** Oyuncunun yeteneği (**Yetenek**), maaşı, piyasa değeri ve statüsü (**Forma Süresi**: Yıldız
+  Oyuncu) 0 ile 1 arasında bir öneme çevrilir. İlk 11 ve diziliş seçilirken önemi 1 olan oyuncu, oynayabildiği
+  mevkilerde rol puanına 8 puan eklenmiş gibi sayılır. Yani adı büyük oyuncu yakın puanlı rakibinin önüne geçer ama çok
+  geride kaldığı bir yere yazılmaz. Bu sütunların en az ikisi yoksa kimse ek puan almaz. Dünya çapındaki ün dosyada
+  yazmaz, bu yüzden sayfanın üstündeki **Takımın yıldızları** kutusundan oyuncu ekleyip çıkarabilirsin.
 - **Dizilişler:** Her plan, oyundaki "Yeni Taktik Oluştur" ekranının üç adımını verir: oyun sistemi, topa sahipken
   diziliş, top rakipteyken diziliş. Oyundaki 10 sistem, 12 hücum ve 10 savunma dizilişinden birbirine uyanların hepsi
   denenir. Oyunun o sistem için önerdikleri küçük bir pay alır. Aynı 11 oyuncu iki dizilişte de yer alır, bu yüzden
   kimse uzak bir mevkiye gönderilmez ve her yer değişikliği biraz puan düşürür. Savunma özellikleri geride kalan
   kadroda topun arkasında daha kalabalık duran dizilişler öne çıkar.
-- **Plan B:** Sistemi ve topa sahipkenki dizilişi Plan A'dan farklı en iyi seçenektir. Farklı yaklaşımlı bir taktik ona 2 puandan
+- **Diziliş tercihin:** Kadro açılınca uygulama oynamak istediğin bir diziliş olup olmadığını sorar. Evet dersen Plan A
+  seçtiğin iki dizilişle kurulur; oyun sistemi, ilk 11, roller ve talimatlar onlara göre hesaplanır. Plan B, sen
+  karışmasaydın çıkacak olan Plan A'dır. Seçimin onunla aynıysa Plan B'de sıradaki en iyi alternatif görünür. Hiçbir çift
+  engellenmez; iki diziliş birbirine uzaksa uzağa koşacak oyuncular planda yazar.
+- **Kesin oynayacak oyuncular:** Seçtiğin oyuncu, uyumu düşük olsa da Plan A'nın ilk 11'inde, topa sahipken seçtiğin
+  mevkide oynar; kalan 10 kişi ona göre dağıtılır. Diziliş seçmediysen yalnızca o mevkiyi içeren dizilişler denenir. Seçtiğin
+  dizilişte o yer yoksa uygulama onaydan önce uyarır. Plan B bu seçimden etkilenmez.
+- **Plan B (tercih yoksa):** Sistemi ve topa sahipkenki dizilişi Plan A'dan farklı en iyi seçenektir. Farklı yaklaşımlı bir taktik ona 2 puandan
   yakınsa o tercih edilir.
 - **Oyun sistemi:** Sistemin dayandığı yönlerde kadro kendi seviyesinin üstündeyse o sistem puan kazanır. İlk 11'in
   kaldıramayacağı sistemler elenir. Örneğin Catenaccio yalnızca üç stoperli

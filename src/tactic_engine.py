@@ -1,19 +1,22 @@
 """Kadroya en uygun iki taktiği, ilk 11'i ve takım talimatlarını üretir."""
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 
 import numpy as np
 import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
-from .analyzer import DEPTH_GROUPS, METRICS, WEAK_ZONE_MARGIN, TeamProfile, foot_factor, role_score, team_profile
+from .analyzer import (
+    DEPTH_GROUPS, METRICS, WEAK_ZONE_MARGIN, TeamProfile, find_stars, foot_factor, role_score, star_shares, team_profile,
+)
 from .instructions_config import SETTINGS, Option, Setting
 from .parser import ATTRIBUTE_GROUPS, ATTRIBUTE_LABELS
 from .roles_config import (
-    BY_KEY, IP, OOP, OOP_FORMATIONS, PLAY_STYLES, POSITION_LABELS, ROLES, SHORT_PASSING, SUGGESTED, Formation, PlayStyle, Slot,
+    BY_KEY, IP, IP_FORMATIONS, OOP, OOP_FORMATIONS, PLAY_STYLES, POSITION_LABELS, ROLES, SHORT_PASSING, SUGGESTED, Formation, PlayStyle, Slot,
     familiarity, ip_share, role_menus,
 )
 
@@ -34,8 +37,14 @@ COVER_GAIN, COVER_TYPICAL, COVER_SCALE = 0.7, 7.8, 5.0
 CONTRAST_MARGIN = 2.0
 # Kadro derinliği: grup -> (puan kazancı, dizilişlerde ortalama kullanım). İlk 11 seviyesinde fazladan oyuncu varsa
 # o mevkiyi ortalamadan çok kullanan diziliş puan alır, az kullanan kaybeder.
-DEPTH_RULES = {"forvet": (3.0, 1.5), "kanat/ofansif orta saha": (1.5, 1.5), "merkez orta saha": (1.5, 2.5)}
+DEPTH_RULES = {"forvet": (3.0, 1.5), "kanat": (2.0, 1.0), "10 numara": (2.0, 0.5), "merkez orta saha": (1.5, 2.5)}
 DEPTH_LIMIT = 4.0
+# İlk 11 seviyesinde en az bu kadar 10 numara (ofansif orta saha) varsa 10 numarasız diziliş elenir.
+MANY_TENS = 4
+# Yıldızın adı ve değeri: önemi 1 olan oyuncu, ilk 11'e girdiğinde rol puanına bu kadar eklenmiş gibi sayılır (bkz. star_shares).
+STAR_GAIN = 8.0
+# Kullanıcının kesin oynatmak istediği oyuncu her puan farkına rağmen istenen yere yazılsın diye kullanılan büyük sayı.
+_PIN = 1e4
 
 
 @dataclass(frozen=True)
@@ -120,6 +129,11 @@ class Tactic:
     instructions: list[Instruction]
     rationale: str
     weak_spots: list[WeakSpot]
+    star_note: str  # yıldızların bu plandaki yeri; yıldız yoksa boş
+    asked: bool = False  # dizilişleri kullanıcı seçti
+    agrees: bool = False  # kullanıcının seçtiği dizilişler hesabın kendi önerisiyle aynı
+    forced_note: str = ""  # kullanıcının kesin oynattığı oyuncular, yerleri ve uyumları
+    warning: str = ""  # kullanıcının seçtiği iki diziliş birbirine uymuyorsa uzağa koşan oyuncular
 
 
 # --- İlk 11 ------------------------------------------------------------------------
@@ -187,6 +201,8 @@ class Candidate:
     bench: float
     bonus: float
     score: float
+    playable: bool  # ilk 11 sistemin özündeki talimatları kaldırıyor (bkz. _playable)
+    asked: bool = False  # dizilişleri kullanıcı seçti
 
 
 def _job_scores(board: Board, system: PlayStyle, ip: Formation, oop: Formation) -> np.ndarray:
@@ -228,18 +244,23 @@ def _assignments(board: Board, c: Candidate, picked: dict[int, int]) -> list[Ass
 
 
 def _uses(formation: Formation, group: str) -> int:
-    """Dizilişin gruptan kaç oyuncu kullandığı. Kanatsız dizilişte tek ofansif orta saha merkez oyuncusu sayılır."""
-    positions = [slot.position for slot in formation.slots]
-    if formation.count("AMC") == 1 and not formation.count(*_WIDE_ATTACK):
-        positions = ["MC" if p == "AMC" else p for p in positions]
-    return sum(p in DEPTH_GROUPS[group][0] for p in positions)
+    """Dizilişin gruptan kaç oyuncu kullandığı. Kanatsız dizilişte tek ofansif orta saha merkezde de sayılır."""
+    count = formation.count(*DEPTH_GROUPS[group][0])
+    if group == "merkez orta saha" and formation.count("AMC") == 1 and not formation.count(*_WIDE_ATTACK):
+        count += 1
+    return count
+
+
+def cuts_tens(formation: Formation, profile: TeamProfile) -> bool:
+    """Kadroda 10 numara bolken diziliş onlara yer vermiyor mu?"""
+    return len(profile.starters["10 numara"]) >= MANY_TENS and not formation.count("AMC")
 
 
 def depth_effects(formation: Formation, profile: TeamProfile) -> dict[str, float]:
     """Grup -> puan. Çok iyi forveti olan kadroda çift forvetli diziliş artı, tek forvetli diziliş eksi alır."""
     effects = {}
     for group, (_, normal) in DEPTH_GROUPS.items():
-        surplus = min(max((len(profile.starters[group]) - normal) / 2, -1.0), 1.0)
+        surplus = min(max((profile.depth[group] - normal) / 2, -1.0), 1.0)
         gain, typical = DEPTH_RULES[group]
         effects[group] = gain * surplus * (_uses(formation, group) - typical)
     return effects
@@ -261,43 +282,97 @@ def _cover_bonus(formation: Formation, profile: TeamProfile) -> float:
     return COVER_GAIN * need * (_cover(formation) - COVER_TYPICAL)
 
 
-def rank_tactics(squad: pd.DataFrame, profile: TeamProfile) -> tuple[Board, list[Candidate]]:
+Pins = tuple[tuple[int, str], ...]  # (oyuncunun sırası, topa sahipkenki mevkisi)
+
+
+def _fits(formation: Formation, positions: Iterable[str]) -> bool:
+    return all(formation.count(position) >= wanted for position, wanted in Counter(positions).items())
+
+
+def clash(positions: Iterable[str], ip_key: str | None = None) -> str:
+    """Kesin oynayacak oyuncuların mevkileri seçilen dizilişe (seçilmediyse dizilişlerden birine) neden sığmıyor? Sığıyorsa boş."""
+    positions = list(positions)
+    if ip_key is None:
+        if any(_fits(BY_KEY[key], positions) for key in IP_FORMATIONS):
+            return ""
+        return "Kesin oynasın dediğin mevkilerin hepsi birlikte hiçbir dizilişte yok. Birinin mevkisini değiştir."
+    formation = BY_KEY[ip_key]
+    for position, wanted in Counter(positions).items():
+        room = formation.count(position)
+        if room < wanted:
+            where = f"{formation.name} dizilişinde topa sahipken"
+            label = POSITION_LABELS[position]
+            return (f"{where} {label} yeri yok." if not room else f"{where} {room} {label} yeri var, sen {wanted} oyuncu seçtin.") + (
+                " Mevkiyi ya da dizilişi değiştir.")
+    return ""
+
+
+def _depth_bonus(formation: Formation, profile: TeamProfile) -> float:
+    return min(max(sum(depth_effects(formation, profile).values()), -DEPTH_LIMIT), DEPTH_LIMIT)
+
+
+def _candidate(board: Board, profile: TeamProfile, gain: np.ndarray, system: PlayStyle, ip: Formation, oop: Formation,
+               pins: Pins = ()) -> Candidate:
+    """Sistemi ve diziliş çiftini kadronun en iyi ilk 11'iyle puanlar. `gain`: oyuncu başına yıldız puanı, `pins`:
+    kesin oynayacak oyuncular. Kesin oyuncunun uyumu olduğu gibi kalır, yalnızca yeri sabittir."""
+    matrix = _job_scores(board, system, ip, oop)
+    # Yalnızca oynayabildiği mevkilerde geçerli: yıldız, adı büyük diye uzak bir mevkiye yazılmaz.
+    fame = np.array([[s.position in p["positions"] for p in board.players] for s in ip.slots]) * gain
+    pinned = np.zeros_like(matrix)
+    for player, position in pins:
+        pinned[:, player] = [_PIN if s.position == position else -_PIN for s in ip.slots]
+    chosen = tuple(_pick(matrix + fame + pinned).values())
+    xi = float(matrix[range(11), chosen].sum()) / 11
+    bench = sum(matrix[i, j] for i, j in _pick(matrix, chosen).items()) / 11
+    style = min(max(xi + STYLE_GAIN * _lean(system, profile), 0.0), 100.0)
+    bonus = _depth_bonus(ip, profile)
+    score = XI_WEIGHT * xi + STYLE_WEIGHT * style + DEPTH_WEIGHT * bench + bonus
+    score += SUGGESTED_BONUS * (_preference(system.ip, ip.key) + _preference(system.oop, oop.key))
+    score += _cover_bonus(oop, profile)
+    score -= TRAVEL_COST * sum(1 - c for c in _closeness(ip, oop))
+    score += XI_WEIGHT * float(fame[range(11), chosen].sum()) / 11
+    return Candidate(system, ip, oop, chosen, matrix, xi, style, bench, bonus, min(max(score, 0.0), 100.0),
+                     _playable(system, profile, ip, chosen, board))
+
+
+def _star_gain(squad: pd.DataFrame, importance: np.ndarray | None) -> np.ndarray:
+    return STAR_GAIN * (np.zeros(len(squad)) if importance is None else importance)
+
+
+def rank_tactics(squad: pd.DataFrame, profile: TeamProfile, importance: np.ndarray | None = None) -> tuple[Board, list[Candidate]]:
     """Oyundaki her sistemi, birlikte kullanılabilen tüm diziliş çiftleriyle dener; iyiden kötüye sıralar."""
-    board, result = Board(squad), []
-    bonuses = {
-        key: min(max(sum(depth_effects(BY_KEY[key], profile).values()), -DEPTH_LIMIT), DEPTH_LIMIT)
-        for key in {k for s in PLAY_STYLES for k in s.ip}
-    }
-    for system in PLAY_STYLES:
-        lean = _lean(system, profile)
-        for ip_key in system.ip:
-            ip = BY_KEY[ip_key]
-            for oop_key in out_of_possession_options(system, ip):
-                oop = BY_KEY[oop_key]
-                matrix = _job_scores(board, system, ip, oop)
-                chosen = tuple(_pick(matrix).values())
-                if not _playable(system, profile, ip, chosen, board):
-                    continue
-                xi = float(matrix[range(11), chosen].sum()) / 11
-                bench = sum(matrix[i, j] for i, j in _pick(matrix, chosen).items()) / 11
-                style = min(max(xi + STYLE_GAIN * lean, 0.0), 100.0)
-                score = XI_WEIGHT * xi + STYLE_WEIGHT * style + DEPTH_WEIGHT * bench + bonuses[ip_key]
-                score += SUGGESTED_BONUS * (_preference(system.ip, ip_key) + _preference(system.oop, oop_key))
-                score += _cover_bonus(oop, profile)
-                score -= TRAVEL_COST * sum(1 - c for c in _closeness(ip, oop))
-                result.append(Candidate(system, ip, oop, chosen, matrix, xi, style, bench,
-                                        bonuses[ip_key], min(max(score, 0.0), 100.0)))
-    return board, sorted(result, key=lambda c: c.score, reverse=True)
+    board = Board(squad)
+    return board, [c for c in _rank(board, profile, _star_gain(squad, importance)) if c.playable]
 
 
-def build_tactic(board: Board, c: Candidate, profile: TeamProfile) -> Tactic:
+def _rank(board: Board, profile: TeamProfile, gain: np.ndarray, pins: Pins = ()) -> list[Candidate]:
+    candidates = [
+        _candidate(board, profile, gain, system, BY_KEY[ip], BY_KEY[oop], pins)
+        for system in PLAY_STYLES for ip in system.ip if _fits(BY_KEY[ip], (position for _, position in pins))
+        for oop in out_of_possession_options(system, BY_KEY[ip])
+    ]
+    return sorted(candidates, key=lambda c: c.score, reverse=True)
+
+
+def _asked_tactic(board: Board, profile: TeamProfile, gain: np.ndarray, ip: Formation, oop: Formation,
+                  pins: Pins = ()) -> Candidate:
+    """Kullanıcının seçtiği iki dizilişe en uygun sistem. Oyun her sistemde bütün dizilişleri seçtirir, bu yüzden hiçbir
+    çift elenmez; önce kadronun kaldırabildiği, sonra bu dizilişlerle uyuşan sistemlere bakılır."""
+    def fit(c: Candidate) -> tuple[bool, bool, bool, float]:
+        return c.playable, ip.key in c.system.ip, oop.key in out_of_possession_options(c.system, ip), c.score
+
+    best = max((_candidate(board, profile, gain, system, ip, oop, pins) for system in PLAY_STYLES), key=fit)
+    return replace(best, asked=True)
+
+
+def build_tactic(board: Board, c: Candidate, profile: TeamProfile, stars: Iterable[str] = ()) -> Tactic:
     """Adayın oyuncu, rol, zihniyet, talimat ve gerekçelerini yazar."""
     lineup = _assignments(board, c, dict(enumerate(c.chosen)))
     starters = board.squad.iloc[list(c.chosen)].reset_index(drop=True)
     mentality = choose_mentality(c.system, profile, c.xi)
     return Tactic(
         formation=c.ip,
-        formation_short=_formation_short(c.ip, profile),
+        formation_short=_formation_short(c, profile),
         formation_reason=_formation_reason(c, profile),
         oop_formation=c.oop,
         oop_short=_oop_short(c, lineup),
@@ -314,24 +389,67 @@ def build_tactic(board: Board, c: Candidate, profile: TeamProfile) -> Tactic:
         depth_bonus=round(c.bonus, 1),
         mentality=mentality,
         instructions=build_instructions(c.system, lineup, starters, mentality),
-        rationale=_rationale(c.xi),
+        rationale=_rationale(c),
         weak_spots=_weak_spots(lineup, {p["name"]: p for p in starters.to_dict("records")}, c.xi),
+        star_note=_star_note(lineup, stars),
+        asked=c.asked,
+        warning=_far_moves(lineup) if c.asked else "",
     )
 
 
-def choose_tactics(squad: pd.DataFrame, profile: TeamProfile | None = None) -> tuple[Tactic, Tactic]:
-    """(Plan A, Plan B) döndürür. Plan B'nin sistemi de topa sahipkenki dizilişi de Plan A'dan farklıdır."""
+def _preferred(ranked: list[Candidate], profile: TeamProfile) -> list[Candidate]:
+    """10 numara bolluğunu boşta bırakmayanlar; hiç yoksa hepsi."""
+    return [c for c in ranked if not cuts_tens(c.ip, profile)] or ranked
+
+
+def choose_tactics(squad: pd.DataFrame, profile: TeamProfile | None = None,
+                   stars: Iterable[str] | None = None, wanted: tuple[str, str] | None = None,
+                   forced: Iterable[tuple[str, str]] = ()) -> tuple[Tactic, Tactic]:
+    """(Plan A, Plan B) döndürür. Plan B'nin sistemi de topa sahipkenki dizilişi de Plan A'dan farklıdır.
+
+    `wanted` kullanıcının istediği (topa sahipken, top rakipteyken) dizilişlerin anahtarları, `forced` kesin oynatmak
+    istediği (oyuncu, topa sahipkenki mevki) çiftleridir. Verilirse Plan A bunlarla kurulur, Plan B ise hesabın kendi
+    Plan A'sı olur; seçimler onu değiştirmiyorsa Plan B de değişmez.
+
+    `stars` verilmezse takımın yıldızları dosyadan bulunur. Verilirse listedekiler tam önemli sayılır, dosyadan bulunup
+    listede olmayanlar hiç sayılmaz.
+    """
     if len(squad) < 11:
         raise ValueError(f"Taktik kurmak için en az 11 oyuncu gerekiyor, dosyada {len(squad)} oyuncu okundu.")
     profile = profile or team_profile(squad)
-    board, ranked = rank_tactics(squad, profile)
-    plan_a = ranked[0]
-    others = [c for c in ranked if c.system is not plan_a.system and c.ip is not plan_a.ip]
+    found = find_stars(squad)
+    stars = found if stars is None else list(stars)
+    importance = star_shares(squad).mask(squad["name"].isin(found), 0.0).mask(squad["name"].isin(stars), 1.0)
+    board, ranked = rank_tactics(squad, profile, importance.to_numpy())
+
+    plan_a = _preferred(ranked, profile)[0]
+    agrees, forced = False, tuple(forced)
+    if wanted or forced:
+        if problem := clash((position for _, position in forced), wanted[0] if wanted else None):
+            raise ValueError(problem)
+        names = squad["name"].tolist()
+        own, gain = plan_a, _star_gain(squad, importance.to_numpy())
+        pins = tuple((names.index(name), position) for name, position in forced)
+        if wanted:
+            plan_a = _asked_tactic(board, profile, gain, BY_KEY[wanted[0]], BY_KEY[wanted[1]], pins)
+        else:
+            options = _rank(board, profile, gain, pins)
+            plan_a = _preferred([c for c in options if c.playable] or options, profile)[0]
+        agrees = (own.system, own.ip, own.oop, own.chosen) == (plan_a.system, plan_a.ip, plan_a.oop, plan_a.chosen)
+        if not agrees:
+            first = build_tactic(board, plan_a, profile, stars)
+            return replace(first, forced_note=_forced_note(first, forced)), build_tactic(board, own, profile, stars)
+
+    def differs(c: Candidate) -> bool:
+        return c.system is not plan_a.system and c.ip is not plan_a.ip
+
+    others = _preferred([c for c in ranked if differs(c)], profile)
     contrast = [
         c for c in others
         if c.system.approach != plan_a.system.approach and others[0].score - c.score <= CONTRAST_MARGIN
     ]
-    return build_tactic(board, plan_a, profile), build_tactic(board, (contrast or others)[0], profile)
+    first = build_tactic(board, plan_a, profile, stars)
+    return replace(first, agrees=agrees, forced_note=_forced_note(first, forced)), build_tactic(board, (contrast or others)[0], profile, stars)
 
 
 # --- Oyun sistemi ------------------------------------------------------------------
@@ -721,49 +839,77 @@ def build_instructions(system: PlayStyle, lineup: list[Assignment], starters: pd
 # --- Gerekçe -----------------------------------------------------------------------
 _SHAPE_WORDS = {
     "forvet": {1: "tek forvetli", 2: "çift forvetli"},
-    "kanat/ofansif orta saha": {0: "kanat oyuncusu kullanmayan", 2: "iki kanat/ofansif oyunculu",
-                                3: "üç ofansif oyunculu", 4: "dört ofansif oyunculu"},
+    "kanat": {0: "kanatsız", 2: "kanatlı"},
+    "10 numara": {0: "10 numarasız", 1: "10 numaralı", 2: "iki 10 numaralı"},
     "merkez orta saha": {2: "ikili merkezli", 3: "üçlü merkezli", 4: "dört merkez oyunculu"},
 }
+
+
+def _have(group: str, profile: TeamProfile) -> str:
+    count = len(profile.starters[group])
+    return f"{'yalnızca ' if count < DEPTH_GROUPS[group][1] else ''}{count} kaliteli {group}"
+
+
+def _depth_gains(formation: Formation, profile: TeamProfile) -> tuple[str, str]:
+    """Dizilişi öne çıkaran en önemli iki mevki: ("5 kaliteli 10 numara olduğu", "10 numaralı"). Yoksa boş."""
+    effects = depth_effects(formation, profile)
+    top = [g for g in sorted(effects, key=effects.__getitem__, reverse=True) if effects[g] >= 0.5][:2]
+    if any(len(profile.starters[g]) < DEPTH_GROUPS[g][1] for g in top):
+        top = top[:1]  # cümle kısa kalsın
+    present = [g for g in top if profile.starters[g]]
+    missing = [g for g in top if not profile.starters[g]]
+    have = [" ve ".join(_have(g, profile) for g in present) + " olduğu"] if present else []
+    have += [f"kaliteli {' ve '.join(missing)} olmadığı"] if missing else []
+    return ", ".join(have), " ve ".join(_SHAPE_WORDS[g][_uses(formation, g)] for g in present + missing)
 
 
 def _depth_reason(formation: Formation, profile: TeamProfile) -> str:
     """Kadro derinliğinin bu dizilişi nasıl etkilediği."""
     effects = depth_effects(formation, profile)
-    counts = {group: len(names) for group, names in profile.starters.items()}
-    group = max(effects, key=lambda g: abs(effects[g]))
-    effect, count = effects[group], counts[group]
-    if abs(effect) < 0.5:
-        listed = ", ".join(f"{n} {g}" for g, n in counts.items())
+    have, shape = _depth_gains(formation, profile)
+    if have:
+        return f"Kadroda ilk 11 seviyesinde {have} için {shape} {formation.name} öne çıktı."
+    group = min(effects, key=effects.__getitem__)
+    if effects[group] > -0.5:
+        listed = ", ".join(f"{len(names)} {g}" for g, names in profile.starters.items())
         return f"Kadro derinliği dengeli (ilk 11 seviyesinde {listed}); seçimi ilk 11 uyumu ve oyun sistemi belirledi."
-    shape = f"{_SHAPE_WORDS[group][_uses(formation, group)]} {formation.name}"
-    few = count < DEPTH_GROUPS[group][1]
-    if effect > 0:
-        have = f"{'yalnızca ' if few else ''}{count} kaliteli {group} bulunduğu" if count else f"{group} bulunmadığı"
-        return f"Kadroda ilk 11 seviyesinde {have} için {shape} öne çıktı (+{effect:.1f} puan)."
-    have = f"{'yalnızca ' if few else ''}{count} kaliteli {group} var" if count else f"{group} yok"
-    return (f"Kadroda ilk 11 seviyesinde {have}; {shape} bu yüzden {-effect:.1f} puan kaybetti ama ilk 11 uyumu ve "
-            "oyun sistemiyle yine öne çıktı.")
+    have = f"{_have(group, profile)} var" if profile.starters[group] else f"kaliteli {group} yok"
+    return (f"Kadroda ilk 11 seviyesinde {have}; {_SHAPE_WORDS[group][_uses(formation, group)]} {formation.name} bu yüzden "
+            f"{-effects[group]:.1f} puan kaybetti ama ilk 11 uyumu ve oyun sistemiyle yine öne çıktı.")
 
 
-def _formation_short(formation: Formation, profile: TeamProfile) -> str:
+def _short_of(formation: Formation, profile: TeamProfile) -> str:
+    """Kullanıcının seçtiği dizilişe kadronun yetmediği mevki: "yalnızca 1 kaliteli forvet var". Yoksa boş."""
     effects = depth_effects(formation, profile)
-    group = max(effects, key=lambda g: abs(effects[g]))
-    if effects[group] < 0.5:
-        return "İlk 11'ine ve oyun sistemine uyuyor."
-    count = len(profile.starters[group])
-    have = f"{'yalnızca ' if count < DEPTH_GROUPS[group][1] else ''}{count} kaliteli {group} olduğu" if count else f"kaliteli {group} olmadığı"
-    return f"Kadroda {have} için {_SHAPE_WORDS[group][_uses(formation, group)]} diziliş."
+    lacking = [g for g in effects if effects[g] <= -0.5 and _uses(formation, g) > len(profile.starters[g])]
+    if not lacking:
+        return ""
+    group = min(lacking, key=effects.__getitem__)
+    return f"{_have(group, profile)} var" if profile.starters[group] else f"kaliteli {group} yok"
+
+
+def _formation_short(c: Candidate, profile: TeamProfile) -> str:
+    if c.asked:
+        short = _short_of(c.ip, profile)
+        return f"Senin seçimin, ama kadroda {short}." if short else "Senin seçimin."
+    have, shape = _depth_gains(c.ip, profile)
+    return f"Kadroda {have} için {shape} diziliş." if have else "İlk 11'ine ve oyun sistemine uyuyor."
 
 
 def _source(options: tuple[str, ...], key: str, system: PlayStyle) -> str:
     if key in options[:SUGGESTED]:
         return f"Oyunun {system.name} için önerdiği dizilişlerden."
-    return f"{system.name} ile uyuşan dizilişlerden; oyunda Hepsi sekmesinde."
+    if key in options:
+        return f"{system.name} ile uyuşan dizilişlerden; oyunda Hepsi sekmesinde."
+    return "Oyunda Hepsi sekmesinde."
 
 
 def _formation_reason(c: Candidate, profile: TeamProfile) -> str:
-    return f"Yerleşim: {c.ip.summary}. {_source(c.system.ip, c.ip.key, c.system)} {_depth_reason(c.ip, profile)}"
+    text = f"Yerleşim: {c.ip.summary}. {_source(c.system.ip, c.ip.key, c.system)} "
+    if not c.asked:
+        return text + _depth_reason(c.ip, profile)
+    listed = ", ".join(f"{len(names)} {g}" for g, names in profile.starters.items())
+    return text + f"Bu dizilişi sen seçtin. Kadronda ilk 11 seviyesinde {listed} var."
 
 
 def _oop_short(c: Candidate, lineup: list[Assignment]) -> str:
@@ -775,7 +921,9 @@ def _oop_short(c: Candidate, lineup: list[Assignment]) -> str:
 
 def _oop_reason(c: Candidate, lineup: list[Assignment], profile: TeamProfile) -> str:
     text = f"Yerleşim: {c.oop.summary}. {_source(c.system.oop, c.oop.key, c.system)} "
-    if _cover_bonus(c.oop, profile) >= 0.1:
+    if c.asked:
+        text += "Bu dizilişi sen seçtin. "
+    elif _cover_bonus(c.oop, profile) >= 0.1:
         if profile.relative["defending"] < 0:
             text += f"Savunma özelliklerin takımın gerisinde olduğu için {_cover(c.oop)} oyuncu topun arkasında kalıyor. "
         else:
@@ -786,8 +934,38 @@ def _oop_reason(c: Candidate, lineup: list[Assignment], profile: TeamProfile) ->
     return text + f"Aynı 11 oyuncudan {len(moves)} tanesi yer değiştiriyor: {', '.join(moves)}."
 
 
-def _rationale(xi: float) -> str:
-    return f"Oyundaki 10 sistem içinde kadrona en uygun seçeneklerden biri; ilk 11'in rollerine uyumu %{xi:.0f}."
+def _rationale(c: Candidate) -> str:
+    if c.asked:
+        return f"Dizilişleri sen seçtin, sistem onlara ve kadrona göre belirlendi; ilk 11'in rollerine uyumu %{c.xi:.0f}."
+    return f"Oyundaki 10 sistem içinde kadrona en uygun seçeneklerden biri; ilk 11'in rollerine uyumu %{c.xi:.0f}."
+
+
+def _forced_note(tactic: Tactic, forced: Iterable[tuple[str, str]]) -> str:
+    """Kesin oynayanların yeri ve uyumu; düşük uyum gizlenmez."""
+    places = {a.player: a for a in tactic.lineup}
+    placed = [f"{name} ({places[name].position_label}, %{places[name].score:.0f})" for name, _ in forced]
+    if not placed:
+        return ""
+    low = [name for name, _ in forced if places[name].score < tactic.xi_score - WEAK_ZONE_MARGIN]
+    text = f"{', '.join(placed)}."
+    return text + (f" İlk 11 ortalamasının (%{tactic.xi_score:.0f}) belirgin gerisinde: {', '.join(low)}." if low else "")
+
+
+def _far_moves(lineup: list[Assignment]) -> str:
+    far = [f"{a.player} ({a.position_label} yerine {a.oop_label})" for a in lineup
+           if familiarity([a.ip_slot.position], a.oop_slot.position) < NEAREST]
+    if not far:
+        return ""
+    return f"Seçtiğin iki diziliş birbirine uzak. Top kaybedilince mevkisinden uzağa koşanlar: {', '.join(far)}."
+
+
+def _star_note(lineup: list[Assignment], stars: Iterable[str]) -> str:
+    """Yıldızların bu plandaki yeri; ilk 11'e giremeyen de yazılır."""
+    places = {a.player: a.position_label for a in lineup}
+    placed = [f"{name} ({places[name]})" for name in stars if name in places]
+    out = [name for name in stars if name not in places]
+    note = f"Hesapta ağırlığı yüksek oyuncular: {', '.join(placed)}." if placed else ""
+    return f"{note} {', '.join(out)} ek puana rağmen ilk 11'e giremedi.".strip() if out else note
 
 
 def _weak_reason(a: Assignment, player: dict, xi: float) -> str:
@@ -799,6 +977,8 @@ def _weak_reason(a: Assignment, player: dict, xi: float) -> str:
         reasons.append("Asıl mevkisinde oynamıyor.")
     elif away:
         reasons.append(f"{'Topa sahipken' if away[0] == IP else 'Top rakipteyken'} asıl mevkisinin dışına çıkıyor.")
+    elif player.get("main") and not {a.ip_slot.position, a.oop_slot.position}.intersection(player["main"]):
+        reasons.append(f"Ana mevkisi {POSITION_LABELS[player['main'][0]]}.")
     if any(foot_factor(player.get("foot", ""), ROLES[role].foot, position) < 1 for _, role, position in slots):
         reasons.append("Kullandığı ayak rolüne ters.")
     share, loss = ip_share(a.ip_slot.position), {}
