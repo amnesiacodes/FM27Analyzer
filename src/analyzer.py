@@ -10,6 +10,9 @@ from .roles_config import IP, OOP, POSITION_LABELS, ROLES, familiarity, ip_share
 
 MIN_COVERAGE = 0.5  # rol ağırlığının en az yarısı biliniyorsa puan verilir
 FOOT_PENALTY = 0.95
+# Puan kaybı, mevkiler arası uzaklığın (1 - familiarity) katı olarak. Birincisi oynayamadığı mevki için, ikincisi
+# oynayabildiği ama dosyadaki en iyi mevkisi olmayan yer için; ikincisi MAIN_LIMIT'i geçmez.
+AWAY_PENALTY, MAIN_PENALTY, MAIN_LIMIT = 1.5, 0.3, 0.08
 CORE_SIZE = 22  # takım profili en iyi 22 oyuncudan çıkar; kalabalık genç kadrosu ortalamayı bozmasın
 
 _DEFENDERS = {"DR", "DC", "DL", "WBR", "WBL", "DM"}
@@ -59,7 +62,8 @@ ZONES: dict[str, tuple[set[str], int, int]] = {
 # Dizilişi belirleyen oyuncu grupları -> (mevkiler, dengeli bir kadroda beklenen ilk 11 seviyesinde oyuncu sayısı)
 DEPTH_GROUPS: dict[str, tuple[frozenset[str], int]] = {
     "forvet": (frozenset({"ST"}), 2),
-    "kanat/ofansif orta saha": (frozenset({"AML", "AMR", "AMC", "ML", "MR"}), 3),
+    "kanat": (frozenset({"AML", "AMR", "ML", "MR"}), 2),
+    "10 numara": (frozenset({"AMC"}), 1),
     "merkez orta saha": (frozenset({"DM", "MC"}), 4),
 }
 STARTER_MARGIN = 6  # en iyi 11 oyuncunun ortalamasına bu kadar yakın olan "ilk 11 seviyesinde" sayılır
@@ -87,6 +91,17 @@ class RolePair:
     score: float
 
 
+def position_factor(player: Mapping, position: str) -> float:
+    """Ana mevkisinde 1; oynayabildiği diğer mevkilerde biraz, oynayamadıklarında belirgin düşer.
+
+    Dosyada en iyi mevki sütunu yoksa oynayabildiği her mevki ana mevki sayılır.
+    """
+    if position not in player["positions"]:
+        return max(1 - AWAY_PENALTY * (1 - familiarity(player["positions"], position)), 0.05)
+    main = player.get("main") or [position]
+    return 1 - min(MAIN_PENALTY * (1 - familiarity(main, position)), MAIN_LIMIT)
+
+
 def role_score(player: Mapping, role_name: str, phase: str, position: str) -> float:
     """0-100 uygunluk: ağırlıklı özellik ortalaması / 20, mevki aşinalığı ve ayak ile çarpılmış."""
     role = ROLES[role_name]
@@ -95,7 +110,7 @@ def role_score(player: Mapping, role_name: str, phase: str, position: str) -> fl
     if sum(known.values()) < MIN_COVERAGE * sum(weights.values()):
         return 0.0
     score = sum(player[a] * w for a, w in known.items()) / sum(known.values()) * 5
-    score *= familiarity(player["positions"], position) * foot_factor(player.get("foot", ""), role.foot, position)
+    score *= position_factor(player, position) * foot_factor(player.get("foot", ""), role.foot, position)
     return min(score, 100.0)
 
 
@@ -180,9 +195,12 @@ def _zone_table(rated: pd.DataFrame) -> pd.DataFrame:
 
 
 def starter_depth(rated: pd.DataFrame) -> dict[str, list[str]]:
-    """Her grupta, kendi doğal mevkisinde ilk 11 seviyesinde oynayabilen oyuncular."""
-    needed = rated["best_score"].head(11).mean() - STARTER_MARGIN
-    players = rated.to_dict("records")
+    """Her grupta, oynayabildiği bir mevkide ilk 11 seviyesinde olan oyuncular.
+
+    Seçenek bolluğu sayıldığı için ana mevkiye bakılmaz: 10 numara da oynayabilen bir merkez orta saha iki yerde sayılır.
+    """
+    players = [{**p, "main": []} for p in rated.to_dict("records")]
+    needed = sum(sorted((best_role(p).score for p in players), reverse=True)[:11]) / min(len(players), 11) - STARTER_MARGIN
     result = {}
     for group, (positions, _) in DEPTH_GROUPS.items():
         scored = [

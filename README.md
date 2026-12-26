@@ -120,7 +120,7 @@ Bunu resmi olmayan topluluk eklentileri yapıyor:
 Bu eklentiler oyuna BepInEx ile kod yükler; kurup kurmamak senin kararın.
 
 Dosyada **İsim** ve **Mevki** sütunları ile en az 15 özellik sütunu olmalı. **Tercih Edilen Ayak** sütunu
-varsa kanat rolleri ona göre puanlanır. Başlıklar İngilizce veya Türkçe olabilir. Tanınmayan sütunlar
+varsa kanat rolleri ona göre, **En İyi Mev** sütunu varsa mevki puanları ona göre hesaplanır. Başlıklar İngilizce veya Türkçe olabilir. Tanınmayan sütunlar
 uygulamadaki "Dosya notları" bölümünde listelenir; yeni bir yazımı `src/parser.py` içindeki sözlüklere
 ekleyebilirsin.
 
@@ -128,15 +128,19 @@ ekleyebilirsin.
 
 - **Rol uyumu (0-100):** Anahtar özellikler 3x, mevkinin destek özellikleri 1.5x ağırlıkla ortalanır ve 20'ye
   bölünür. Oyuncunun puanı, topa sahipkenki ve top rakipteykenki rolünün mevkiye göre ağırlıklı ortalamasıdır.
-  Doğal mevkisi dışında oynayan oyuncunun puanı düşer.
+  Oynayamadığı mevkiye yazılan oyuncunun puanı belirgin düşer.
+- **En iyi mevki:** Dosyada **En İyi Mev** (Best Pos) sütunu varsa oyuncu, oynayabildiği ama en iyi mevkisi olmayan
+  yerde de uzaklığa göre en çok %8 puan kaybeder. Örneğin en iyi mevkisi ofansif orta saha olan oyuncu santraforda %5
+  kaybeder. Sütun yoksa oynayabildiği bütün mevkiler eşit sayılır.
 - **`-` olan özellikler** 0 yazılır ve "bilinmiyor" sayılır. `12-15` gibi aralıkların ortası alınır.
 - **İlk 11:** Toplam uyumu en yüksek yapan dağılım seçilir. Bu yüzden bir oyuncu tek başına en iyi olduğu
   mevki yerine takıma daha çok kazandırdığı mevkiye yazılabilir.
 - **Taktik puanı:** %70 ilk 11, %20 kadronun oyun sistemine uygunluğu, %10 yedek kalitesi, artı kadro derinliği puanı.
 - **Kadro derinliği:** En iyi 11 oyuncunun ortalamasına 6 puandan yakın olan oyuncu "ilk 11 seviyesinde" sayılır.
-  Forvet, kanat/ofansif orta saha ve merkez orta sahada bu oyuncuların sayısı beklenenden fazlaysa o mevkiyi çok
-  kullanan dizilişler puan kazanır, az kullananlar kaybeder (en çok 4 puan). Örneğin 3-4 iyi forvet çift forvetli
-  dizilişleri öne çıkarır.
+  Forvet, kanat, 10 numara (ofansif orta saha) ve merkez orta sahada bu oyuncuların sayısı beklenenden fazlaysa o
+  mevkiyi çok kullanan dizilişler puan kazanır, az kullananlar kaybeder (en çok 4 puan). Birden çok mevkide oynayabilen
+  oyuncu her birinde sayılır. Örneğin 3-4 iyi forvet çift forvetli dizilişleri öne çıkarır. Bu seviyede en az 4 tane
+  10 numara varsa 10 numarasız dizilişler, başka uygun seçenek varken önerilmez.
 - **Dizilişler:** Her plan, oyundaki "Yeni Taktik Oluştur" ekranının üç adımını verir: oyun sistemi, topa sahipken
   diziliş, top rakipteyken diziliş. Oyundaki 10 sistem, 12 hücum ve 10 savunma dizilişinden birbirine uyanların hepsi
   denenir. Oyunun o sistem için önerdikleri küçük bir pay alır. Aynı 11 oyuncu iki dizilişte de yer alır, bu yüzden

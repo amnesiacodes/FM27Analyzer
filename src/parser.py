@@ -73,6 +73,7 @@ META = {
     "name": ["Name", "Player", "İsim", "Ad", "Adı", "Oyuncu"],
     "age": ["Age", "Yaş"],
     "position": ["Position", "Positions", "Pos", "Mevki", "Mevkii", "Mevkiler", "Pozisyon"],
+    "main_position": ["Best Pos", "Best Position", "En İyi Mev", "En İyi Mevki"],
     "foot": ["Preferred Foot", "Foot", "Tercih Edilen Ayak", "Kullandığı Ayak", "Ayak"],
 }
 ATTRIBUTE_GROUPS = {"Teknik": TECHNICAL, "Zihinsel": MENTAL, "Fiziksel": PHYSICAL, "Kalecilik": GOALKEEPING}
@@ -287,6 +288,7 @@ def parse_squad(source: bytes | str | Path) -> ParsedSquad:
                 "age": int(age[0]) if age else 0,
                 "position": cell(row, "position"),
                 "positions": positions,
+                "main": [p for p in parse_positions(cell(row, "main_position")) if p in positions],  # sütun yoksa boş
                 "foot": _parse_foot(cell(row, "foot")),
                 **{a: to_attribute(cell(row, a)) for a in ATTRIBUTES},
             }

@@ -167,6 +167,32 @@ def test_score_bounds():
     assert best_pair(top, "ST").score == 100
 
 
+def test_playing_away_from_the_best_position_costs_points():
+    base = {**dict.fromkeys(ATTRIBUTES, 15), "positions": ["MC", "AMC", "ST"], "foot": "R"}
+    ten = {**base, "main": ["AMC"]}
+    assert best_pair(ten, "AMC").score == best_pair(base, "AMC").score == 75
+    assert best_pair(base, "ST").score == 75  # sütun yoksa oynayabildiği mevkiler eşit
+    assert 69 <= best_pair(ten, "ST").score < 75
+    assert best_pair({**ten, "positions": ["AMC"]}, "ST").score < 0.8 * 75  # hiç oynayamadığı mevkide kayıp çok daha büyük
+
+
+def test_best_position_column_is_optional(squad):
+    assert all(main == [] for main in squad["main"])
+    soup = BeautifulSoup(SAMPLE.read_text("utf-8"), "lxml")
+    for i, row in enumerate(soup.find("table").find_all("tr")):
+        cell = soup.new_tag("td")
+        cell.string = "En İyi Mev" if i == 0 else row.find_all(["td", "th"])[index_of(soup, "position")].get_text()
+        row.append(cell)
+    parsed = parse_squad(str(soup))
+    assert "En İyi Mev" not in parsed.unknown_headers
+    assert parsed.df["main"].tolist() == parsed.df["positions"].tolist()
+
+
+def index_of(soup: BeautifulSoup, key: str) -> int:
+    header = [c.get_text(" ", strip=True) for c in soup.find("table").find("tr").find_all(["td", "th"])]
+    return next(i for i, title in enumerate(header) if title in parser.META[key])
+
+
 def test_two_distinct_plans(squad):
     a, b = choose_tactics(squad)
     assert a.formation.key != b.formation.key and a.score >= b.score

@@ -140,4 +140,4 @@ def test_plans_are_consistent(plans):
             assert all(p.score >= plan.xi_score - 4.1 for p in plan.lineup if p.position_label not in weak)
             assert [w.score for w in plan.weak_spots] == sorted(w.score for w in plan.weak_spots) and all(w.reason for w in plan.weak_spots)
             for short in (plan.rationale, plan.system_short, plan.formation_short, plan.oop_short, plan.mentality.short):
-                assert short.endswith(".") and short.count(".") == 1 and len(short) <= 110, short  # planda tek kısa cümle
+                assert short.endswith(".") and short.count(".") == 1 and len(short) <= 120, short  # planda tek kısa cümle

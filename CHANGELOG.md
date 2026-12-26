@@ -2,6 +2,15 @@
 
 Her sürümde kullanıcıyı etkileyen değişiklikler, en yenisi üstte.
 
+## Yayınlanmadı
+
+### Değişen
+
+- **En iyi mevki hesaba katılıyor:** Dosyada "En İyi Mev" sütunu varsa oyuncu en iyi mevkisi dışında oynatılınca puan
+  kaybediyor. Hiç oynayamadığı mevkide kayıp eskisinden daha büyük.
+- **10 numaralar boşta kalmıyor:** Kadroda en az 4 kaliteli 10 numara varsa planlar 10 numaralı dizilişlerden seçiliyor.
+  Kanat ve 10 numara bolluğu artık ayrı ayrı sayılıyor.
+
 ## 1.1.0
 
 ### Yeni

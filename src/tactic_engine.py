@@ -34,8 +34,10 @@ COVER_GAIN, COVER_TYPICAL, COVER_SCALE = 0.7, 7.8, 5.0
 CONTRAST_MARGIN = 2.0
 # Kadro derinliği: grup -> (puan kazancı, dizilişlerde ortalama kullanım). İlk 11 seviyesinde fazladan oyuncu varsa
 # o mevkiyi ortalamadan çok kullanan diziliş puan alır, az kullanan kaybeder.
-DEPTH_RULES = {"forvet": (3.0, 1.5), "kanat/ofansif orta saha": (1.5, 1.5), "merkez orta saha": (1.5, 2.5)}
+DEPTH_RULES = {"forvet": (3.0, 1.5), "kanat": (2.0, 1.0), "10 numara": (2.0, 0.5), "merkez orta saha": (1.5, 2.5)}
 DEPTH_LIMIT = 4.0
+# İlk 11 seviyesinde en az bu kadar 10 numara (ofansif orta saha) varsa 10 numarasız diziliş elenir.
+MANY_TENS = 4
 
 
 @dataclass(frozen=True)
@@ -228,11 +230,16 @@ def _assignments(board: Board, c: Candidate, picked: dict[int, int]) -> list[Ass
 
 
 def _uses(formation: Formation, group: str) -> int:
-    """Dizilişin gruptan kaç oyuncu kullandığı. Kanatsız dizilişte tek ofansif orta saha merkez oyuncusu sayılır."""
-    positions = [slot.position for slot in formation.slots]
-    if formation.count("AMC") == 1 and not formation.count(*_WIDE_ATTACK):
-        positions = ["MC" if p == "AMC" else p for p in positions]
-    return sum(p in DEPTH_GROUPS[group][0] for p in positions)
+    """Dizilişin gruptan kaç oyuncu kullandığı. Kanatsız dizilişte tek ofansif orta saha merkezde de sayılır."""
+    count = formation.count(*DEPTH_GROUPS[group][0])
+    if group == "merkez orta saha" and formation.count("AMC") == 1 and not formation.count(*_WIDE_ATTACK):
+        count += 1
+    return count
+
+
+def cuts_tens(formation: Formation, profile: TeamProfile) -> bool:
+    """Kadroda 10 numara bolken diziliş onlara yer vermiyor mu?"""
+    return len(profile.starters["10 numara"]) >= MANY_TENS and not formation.count("AMC")
 
 
 def depth_effects(formation: Formation, profile: TeamProfile) -> dict[str, float]:
@@ -325,8 +332,13 @@ def choose_tactics(squad: pd.DataFrame, profile: TeamProfile | None = None) -> t
         raise ValueError(f"Taktik kurmak için en az 11 oyuncu gerekiyor, dosyada {len(squad)} oyuncu okundu.")
     profile = profile or team_profile(squad)
     board, ranked = rank_tactics(squad, profile)
-    plan_a = ranked[0]
-    others = [c for c in ranked if c.system is not plan_a.system and c.ip is not plan_a.ip]
+    keeps_tens = [c for c in ranked if not cuts_tens(c.ip, profile)]
+    plan_a = (keeps_tens or ranked)[0]
+
+    def differs(c: Candidate) -> bool:
+        return c.system is not plan_a.system and c.ip is not plan_a.ip
+
+    others = [c for c in keeps_tens if differs(c)] or [c for c in ranked if differs(c)]
     contrast = [
         c for c in others
         if c.system.approach != plan_a.system.approach and others[0].score - c.score <= CONTRAST_MARGIN
@@ -721,39 +733,48 @@ def build_instructions(system: PlayStyle, lineup: list[Assignment], starters: pd
 # --- Gerekçe -----------------------------------------------------------------------
 _SHAPE_WORDS = {
     "forvet": {1: "tek forvetli", 2: "çift forvetli"},
-    "kanat/ofansif orta saha": {0: "kanat oyuncusu kullanmayan", 2: "iki kanat/ofansif oyunculu",
-                                3: "üç ofansif oyunculu", 4: "dört ofansif oyunculu"},
+    "kanat": {0: "kanatsız", 2: "kanatlı"},
+    "10 numara": {0: "10 numarasız", 1: "10 numaralı", 2: "iki 10 numaralı"},
     "merkez orta saha": {2: "ikili merkezli", 3: "üçlü merkezli", 4: "dört merkez oyunculu"},
 }
+
+
+def _have(group: str, profile: TeamProfile) -> str:
+    count = len(profile.starters[group])
+    return f"{'yalnızca ' if count < DEPTH_GROUPS[group][1] else ''}{count} kaliteli {group}"
+
+
+def _depth_gains(formation: Formation, profile: TeamProfile) -> tuple[str, str]:
+    """Dizilişi öne çıkaran en önemli iki mevki: ("5 kaliteli 10 numara olduğu", "10 numaralı"). Yoksa boş."""
+    effects = depth_effects(formation, profile)
+    top = [g for g in sorted(effects, key=effects.__getitem__, reverse=True) if effects[g] >= 0.5][:2]
+    if any(len(profile.starters[g]) < DEPTH_GROUPS[g][1] for g in top):
+        top = top[:1]  # cümle kısa kalsın
+    present = [g for g in top if profile.starters[g]]
+    missing = [g for g in top if not profile.starters[g]]
+    have = [" ve ".join(_have(g, profile) for g in present) + " olduğu"] if present else []
+    have += [f"kaliteli {' ve '.join(missing)} olmadığı"] if missing else []
+    return ", ".join(have), " ve ".join(_SHAPE_WORDS[g][_uses(formation, g)] for g in present + missing)
 
 
 def _depth_reason(formation: Formation, profile: TeamProfile) -> str:
     """Kadro derinliğinin bu dizilişi nasıl etkilediği."""
     effects = depth_effects(formation, profile)
-    counts = {group: len(names) for group, names in profile.starters.items()}
-    group = max(effects, key=lambda g: abs(effects[g]))
-    effect, count = effects[group], counts[group]
-    if abs(effect) < 0.5:
-        listed = ", ".join(f"{n} {g}" for g, n in counts.items())
+    have, shape = _depth_gains(formation, profile)
+    if have:
+        return f"Kadroda ilk 11 seviyesinde {have} için {shape} {formation.name} öne çıktı."
+    group = min(effects, key=effects.__getitem__)
+    if effects[group] > -0.5:
+        listed = ", ".join(f"{len(names)} {g}" for g, names in profile.starters.items())
         return f"Kadro derinliği dengeli (ilk 11 seviyesinde {listed}); seçimi ilk 11 uyumu ve oyun sistemi belirledi."
-    shape = f"{_SHAPE_WORDS[group][_uses(formation, group)]} {formation.name}"
-    few = count < DEPTH_GROUPS[group][1]
-    if effect > 0:
-        have = f"{'yalnızca ' if few else ''}{count} kaliteli {group} bulunduğu" if count else f"{group} bulunmadığı"
-        return f"Kadroda ilk 11 seviyesinde {have} için {shape} öne çıktı (+{effect:.1f} puan)."
-    have = f"{'yalnızca ' if few else ''}{count} kaliteli {group} var" if count else f"{group} yok"
-    return (f"Kadroda ilk 11 seviyesinde {have}; {shape} bu yüzden {-effect:.1f} puan kaybetti ama ilk 11 uyumu ve "
-            "oyun sistemiyle yine öne çıktı.")
+    have = f"{_have(group, profile)} var" if profile.starters[group] else f"kaliteli {group} yok"
+    return (f"Kadroda ilk 11 seviyesinde {have}; {_SHAPE_WORDS[group][_uses(formation, group)]} {formation.name} bu yüzden "
+            f"{-effects[group]:.1f} puan kaybetti ama ilk 11 uyumu ve oyun sistemiyle yine öne çıktı.")
 
 
 def _formation_short(formation: Formation, profile: TeamProfile) -> str:
-    effects = depth_effects(formation, profile)
-    group = max(effects, key=lambda g: abs(effects[g]))
-    if effects[group] < 0.5:
-        return "İlk 11'ine ve oyun sistemine uyuyor."
-    count = len(profile.starters[group])
-    have = f"{'yalnızca ' if count < DEPTH_GROUPS[group][1] else ''}{count} kaliteli {group} olduğu" if count else f"kaliteli {group} olmadığı"
-    return f"Kadroda {have} için {_SHAPE_WORDS[group][_uses(formation, group)]} diziliş."
+    have, shape = _depth_gains(formation, profile)
+    return f"Kadroda {have} için {shape} diziliş." if have else "İlk 11'ine ve oyun sistemine uyuyor."
 
 
 def _source(options: tuple[str, ...], key: str, system: PlayStyle) -> str:
@@ -799,6 +820,8 @@ def _weak_reason(a: Assignment, player: dict, xi: float) -> str:
         reasons.append("Asıl mevkisinde oynamıyor.")
     elif away:
         reasons.append(f"{'Topa sahipken' if away[0] == IP else 'Top rakipteyken'} asıl mevkisinin dışına çıkıyor.")
+    elif player.get("main") and not {a.ip_slot.position, a.oop_slot.position}.intersection(player["main"]):
+        reasons.append(f"Ana mevkisi {POSITION_LABELS[player['main'][0]]}.")
     if any(foot_factor(player.get("foot", ""), ROLES[role].foot, position) < 1 for _, role, position in slots):
         reasons.append("Kullandığı ayak rolüne ters.")
     share, loss = ip_share(a.ip_slot.position), {}

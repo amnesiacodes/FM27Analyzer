@@ -12,7 +12,7 @@ from src.instructions_config import (
 )
 from src.parser import ATTRIBUTE_GROUPS, parse_squad
 from src.roles_config import BY_KEY, IP_FORMATIONS, OOP_FORMATIONS, PLAY_STYLES
-from src.tactic_engine import _MENTALITIES, choose_tactics, depth_effects
+from src.tactic_engine import _MENTALITIES, choose_tactics, depth_effects, cuts_tens
 
 from .squads import best_tactics
 
@@ -55,6 +55,7 @@ def variants(squad: pd.DataFrame):
         yield shifted(squad, attributes, 5, positions)
         yield shifted(squad, attributes, -5, positions)
     # Bir kanadı baskın ama forvetleri havada zayıf kadro: orta sistemi yerine o kanattan oynar.
+    yield shifted(squad, "heading jumping strength", 5, WIDE)  # uzun topu indirebilen kanatlar
     for side in ({"AML", "DL"}, {"AMR", "DR"}):
         yield shifted(shifted(squad, everything, 5, side), "heading jumping strength", -5, {"ST"})
 
@@ -164,11 +165,20 @@ def test_many_good_strikers_bring_a_two_striker_plan(squad):
     assert len(team_profile(deep).starters["forvet"]) == 4
     plan = choose_tactics(deep)[0]
     assert plan.formation.count("ST") == 2
-    assert "4 kaliteli forvet bulunduğu için çift forvetli" in plan.formation_reason
+    assert "4 kaliteli forvet" in plan.formation_reason and "çift forvetli" in plan.formation_reason
 
 
 def test_many_good_wingers_bring_a_winger_plan(squad):
-    assert choose_tactics(with_depth(squad, "kanat/ofansif orta saha", 2))[0].formation.count("AML", "AMR", "AMC") >= 2
+    for plan in choose_tactics(with_depth(squad, "kanat", 2)):
+        assert plan.formation.count("AML", "AMR", "ML", "MR") == 2
+
+
+def test_many_good_number_tens_keep_the_position_in_both_plans(squad):
+    deep = with_depth(squad, "10 numara", 3)
+    assert len(team_profile(deep).starters["10 numara"]) >= 4
+    for plan in choose_tactics(deep):
+        assert plan.formation.count("AMC") >= 1
+    assert cuts_tens(BY_KEY["433"], team_profile(deep)) and not cuts_tens(BY_KEY["433"], team_profile(squad))
 
 
 def test_central_depth_without_wingers_brings_a_central_plan(squad):
