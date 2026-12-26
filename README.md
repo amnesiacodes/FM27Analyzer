@@ -160,6 +160,9 @@ ekleyebilirsin.
   seçtiğin iki dizilişle kurulur; oyun sistemi, ilk 11, roller ve talimatlar onlara göre hesaplanır. Plan B, sen
   karışmasaydın çıkacak olan Plan A'dır. Seçimin onunla aynıysa Plan B'de sıradaki en iyi alternatif görünür. Hiçbir çift
   engellenmez; iki diziliş birbirine uzaksa uzağa koşacak oyuncular planda yazar.
+- **Kesin oynayacak oyuncular:** Seçtiğin oyuncu, uyumu düşük olsa da Plan A'nın ilk 11'inde, topa sahipken seçtiğin
+  mevkide oynar; kalan 10 kişi ona göre dağıtılır. Diziliş seçmediysen yalnızca o mevkiyi içeren dizilişler denenir. Seçtiğin
+  dizilişte o yer yoksa uygulama onaydan önce uyarır. Plan B bu seçimden etkilenmez.
 - **Plan B (tercih yoksa):** Sistemi ve topa sahipkenki dizilişi Plan A'dan farklı en iyi seçenektir. Farklı yaklaşımlı bir taktik ona 2 puandan
   yakınsa o tercih edilir.
 - **Oyun sistemi:** Sistemin dayandığı yönlerde kadro kendi seviyesinin üstündeyse o sistem puan kazanır. İlk 11'in

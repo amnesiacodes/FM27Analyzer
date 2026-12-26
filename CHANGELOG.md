@@ -8,7 +8,9 @@ Her sürümde kullanıcıyı etkileyen değişiklikler, en yenisi üstte.
 
 - **Diziliş tercihi:** Planlar çıkmadan önce uygulama oynamak istediğin bir diziliş olup olmadığını soruyor. Evet dersen
   topa sahipken ve top rakipteyken dizilişini aramalı listelerden seçiyorsun; Plan A senin seçiminle kuruluyor, Plan B
-  uygulamanın kendi önerisi oluyor. Hayır dersen iki planı da uygulama seçiyor.
+  uygulamanın kendi önerisi oluyor. Hayır dersen dizilişleri uygulama seçiyor.
+- **Kesin oynayacak oyuncular:** Bir oyuncunun mutlaka ilk 11'de ve seçtiğin mevkide oynamasını isteyebiliyorsun. Plan A
+  buna göre kuruluyor; oyuncunun uyumu düşükse planda yazıyor.
 - **Takımın yıldızları:** İlk 11 ve diziliş hesabında oyuncunun yeteneği, maaşı, değeri ve statüsü de sayılıyor. En çok üç
   yıldız sayfanın üstündeki kutuda görünüyor, oradan ekleyip çıkarabiliyorsun.
 

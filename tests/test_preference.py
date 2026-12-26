@@ -6,7 +6,7 @@ from streamlit.testing.v1 import AppTest
 
 from src.parser import parse_squad
 from src.roles_config import BY_KEY, IP, IP_FORMATIONS, OOP, OOP_FORMATIONS, familiarity, roles_for
-from src.tactic_engine import choose_tactics
+from src.tactic_engine import choose_tactics, clash
 
 from .squads import confirm
 
@@ -102,3 +102,65 @@ def test_app_says_when_the_choice_matches_its_own(app, own):
     assert plan_tabs(app) == ["Plan A (Senin Seçimin)", "Plan B (Alternatif Taktik)"]
     assert any("kendi önerisiyle aynı" in i.value for i in app.info)
     assert shown(app, "2. Diziliş - Topa Sahipken") == [t.formation.name for t in own]
+
+
+def places(tactic):
+    return {a.player: a.ip_slot.position for a in tactic.lineup}
+
+
+def test_forced_player_starts_where_asked(squad, own):
+    """En zayıf seçimde bile oyuncu istenen yerde oynar; uyumu şişirilmez, Plan B uygulamanın önerisi kalır."""
+    for name in (squad["name"].iloc[-1], next(n for n in squad["name"] if n not in places(own[0]))):
+        for position in ("GK", "DC", "WBL", "ML", "AML", "ST"):
+            a, b = choose_tactics(squad, forced=[(name, position)])
+            assert places(a)[name] == position and len(places(a)) == 11
+            assert b == own[0]
+            score = next(p.score for p in a.lineup if p.player == name)
+            assert score <= 100 and f"%{score:.0f}" in a.forced_note
+            assert ("gerisinde" in a.forced_note) == (score < a.xi_score - 4)
+
+
+def test_forced_players_fit_the_chosen_formation(squad):
+    names = [n for n, p in zip(squad["name"], squad["positions"]) if "GK" not in p][:3]
+    forced = list(zip(names, ("DC", "DC", "AMC")))
+    a, _ = choose_tactics(squad, wanted=("4321", "4141"), forced=forced)
+    assert pair(a) == ("4321", "4141") and all(places(a)[n] == p for n, p in forced)
+    with pytest.raises(ValueError, match="Sol Kanat yeri yok"):
+        choose_tactics(squad, wanted=("4321", "4141"), forced=[(names[0], "AML")])
+
+
+def test_clashes_are_explained():
+    assert clash(["GK", "DC", "DC", "ST"]) == clash([]) == clash(["AMC", "AMC"], "4321") == ""
+    assert "1 Kaleci yeri var, sen 2" in clash(["GK", "GK"], "4321")
+    assert "hiçbir dizilişte yok" in clash(["DL", "WBL"])
+
+
+def test_forcing_the_own_choice_changes_nothing(squad, own):
+    first = own[0].lineup[-1]
+    a, b = choose_tactics(squad, forced=[(first.player, first.ip_slot.position)])
+    assert a.agrees and a.lineup == own[0].lineup and b == own[1]
+
+
+def test_app_forces_a_player(app, own):
+    name = next(a.player for a in own[0].bench)
+    button = lambda: next(b for b in app.main.button if b.label == "Onayla")
+    app.radio[0].set_value("Hayır").run()
+    forced = next(m for m in app.multiselect if "Kesin oynamasını" in m.label)
+    forced.select(name).run()
+    assert button().disabled  # mevki de gerekli
+    app.selectbox[0].set_value("WBL").run()
+    button().click().run()
+    assert not app.exception and plan_tabs(app) == ["Plan A (Senin Seçimin)", "Plan B (Uygulamanın Önerisi)"]
+    assert sum("**Kesin oynayanlar:**" in m.value for m in app.markdown) == 1
+    # Seçilen dizilişte o yer yoksa onaylanamaz.
+    app.radio[0].set_value("Evet").run()
+    app.selectbox[0].set_value("4321").run()
+    app.selectbox[1].set_value("4141").run()
+    assert button().disabled and any("Sol Kanat Bek yeri yok" in w.value for w in app.warning)
+    # Kadro dışı kalan oyuncu kesin oynatılamaz.
+    app.multiselect[0].select(name).run()
+    assert not app.exception and button().disabled and any("kadro dışı listesinde" in w.value for w in app.warning)
+
+
+def test_stars_box_explains_how_stars_are_chosen(app):
+    assert any("yalnızca statü değil" in c.value and "garanti etmez" in c.value for c in app.caption)
