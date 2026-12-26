@@ -40,3 +40,12 @@ def squad_for(system: PlayStyle, ip: Formation, oop: Formation, rng: np.random.G
             rows.append({"name": f"Oyuncu {line}-{i}", "age": 25, "position": "", "positions": positions, "foot": "R",
                          **{a: int(np.clip(round(v), 1, 20)) for a, v in values.items()}})
     return pd.DataFrame(rows)
+
+
+def confirm(app, ip: str | None = None, oop: str | None = None):
+    """Uygulamadaki diziliş sorusunu yanıtlayıp onaylar; diziliş verilmezse cevap Hayır'dır."""
+    app.radio[0].set_value("Evet" if ip else "Hayır").run()
+    if ip:
+        app.selectbox[0].set_value(ip).run()
+        app.selectbox[1].set_value(oop).run()
+    return next(b for b in app.main.button if b.label == "Onayla").click().run()

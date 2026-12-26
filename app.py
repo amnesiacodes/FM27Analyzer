@@ -14,7 +14,7 @@ from src.analyzer import MAX_STARS, find_stars, rate_players, team_profile, zone
 from src.exports import latest_export
 from src.instructions_config import CARDS, IN_POSSESSION, OUT_OF_POSSESSION, Card
 from src.parser import MissingAttributesError, ParsedSquad, SquadParseError, parse_squad
-from src.roles_config import IP, OOP, POSITION_LABELS, ROLES
+from src.roles_config import BY_KEY, IP, IP_FORMATIONS, OOP, OOP_FORMATIONS, POSITION_LABELS, ROLES
 from src.tactic_engine import Instruction, Tactic, choose_tactics
 from src.visualizer import ASPECT, BACKGROUND, draw_tactic, phase_svg
 
@@ -39,6 +39,7 @@ EXPORT_SHORT = """
 - **Oyundan Son Kadroyu Al**'a bas ya da dosyayı yükle.
 """
 AFTER_TRANSFER = "**Transferden sonra** kadroyu **F8** ile yeniden dışa aktar ve buradan tekrar aç."
+Wanted = tuple[str, str] | None  # (topa sahipken, top rakipteyken) diziliş anahtarları; tercih yoksa None
 SCORE = st.column_config.NumberColumn("Uyum", format="%%%.0f", width="small")
 
 
@@ -51,15 +52,16 @@ st.set_page_config(page_title="FM27 Kadro ve Taktik Analizi", page_icon="⚽", l
 
 
 @st.cache_data(show_spinner="Kadro inceleniyor...", max_entries=8)
-def analyse(raw: bytes, excluded: tuple[str, ...], stars: tuple[str, ...]):
+def analyse(raw: bytes, excluded: tuple[str, ...], stars: tuple[str, ...], wanted: Wanted):
     parsed = parse_squad(raw)
     squad = parsed.df[~parsed.df["name"].isin(excluded)].reset_index(drop=True)
     profile = team_profile(squad)
-    return parsed, squad, rate_players(squad), profile, choose_tactics(squad, profile, stars)
+    return parsed, squad, rate_players(squad), profile, choose_tactics(squad, profile, stars, wanted)
 
 
 @st.cache_data(show_spinner=False, max_entries=16)
-def tactic_maps(_tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...], stars: tuple[str, ...]) -> tuple[bytes, bytes, bytes]:
+def tactic_maps(_tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...], stars: tuple[str, ...],
+                wanted: Wanted) -> tuple[bytes, bytes, bytes]:
     """(topa sahipken SVG, top rakipteyken SVG, indirilecek PNG)"""
     png = io.BytesIO()
     draw_tactic(_tactic, title).savefig(png, format="png", dpi=200, facecolor=BACKGROUND)
@@ -155,7 +157,7 @@ def lineup_table(tactic: Tactic) -> pd.DataFrame:
     )
 
 
-def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...], stars: tuple[str, ...]) -> None:
+def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...], stars: tuple[str, ...], wanted: Wanted) -> None:
     slug = title.replace(" ", "-").lower()  # style.css'teki kutuların adı
     st.subheader(tactic.system.name)
     st.caption("Oyundaki Yeni Taktik Oluştur ekranında sırayla bunları seç:")
@@ -171,6 +173,8 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
     for column, (label, value, _, short, _) in zip(st.container(key=f"setup-{slug}").columns(len(steps)), steps):
         column.metric(label, value)
         column.caption(plain(short))
+    if tactic.warning:
+        st.warning(plain(tactic.warning))
     weak = "".join(f"\n- **{plain(f'{w.position} (%{w.score:.0f}):')}** {plain(f'{w.player}. {w.reason}')}" for w in tactic.weak_spots)
     why, zones = st.columns([2, 3])
     with why.container(key=f"why-{slug}", height="stretch"):
@@ -192,7 +196,7 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
         for label, value, english, _, reason in steps:
             st.markdown(f"**{label}: {plain(value)}** ({plain(english)})  \n{plain(reason)}")
 
-    in_possession, out_of_possession, png = tactic_maps(tactic, title, raw, excluded, stars)
+    in_possession, out_of_possession, png = tactic_maps(tactic, title, raw, excluded, stars, wanted)
     with st.container(key=f"frame-{slug}"):
         show_maps({IN_POSSESSION: in_possession, OUT_OF_POSSESSION: out_of_possession})
         st.caption("Halkanın dolu kısmı oyuncunun role uyumudur. Mavi halkalar zayıf bölgeleri gösterir.")
@@ -267,20 +271,54 @@ def show_without_attributes(message: str, parsed: ParsedSquad) -> None:
     st.dataframe(zone_depth(parsed.df), hide_index=True, width="stretch")
 
 
+def file_key(raw: bytes) -> str:
+    """Kutuların anahtarı dosyaya bağlı: yeni kadro açılınca seçimler baştan başlar."""
+    return hashlib.sha256(raw).hexdigest()[:12]
+
+
 def pick_players(raw: bytes) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """(kadro dışı kalanlar, hesapta ek puan alan yıldızlar)"""
     df = parse_squad(raw).df
     names = sorted(df["name"].unique())
     left, right = st.columns(2)
     excluded = left.multiselect("Kadro dışı (sakat, cezalı, satılık)", names, placeholder="Oyuncu seç")
-    # Anahtar dosyaya bağlı: yeni kadro açılınca seçim o kadronun yıldızlarıyla başlar.
     stars = right.multiselect(
         "Takımın yıldızları", names, default=find_stars(df), max_selections=MAX_STARS, placeholder="Oyuncu seç",
-        key=f"stars-{hashlib.sha256(raw).hexdigest()[:12]}",
+        key=f"stars-{file_key(raw)}",
         help="Bu oyuncular ilk 11 ve diziliş hesabında ek puan alır; nerede oynayacakları özelliklerinden çıkar. Dosyadaki yetenek, maaş, değer ve statüye göre seçilir; "
              "istediğin oyuncuyu ekleyip çıkarabilirsin.",
     )
     return tuple(excluded), tuple(name for name in stars if name not in excluded)
+
+
+def ask_formations(raw: bytes) -> tuple[bool, Wanted]:
+    """(çıktılar gösterilsin mi, onaylanan dizilişler). Onaydan sonra cevap değişirse yeni onaya kadar eski çıktı kalır."""
+    key = file_key(raw)
+    with st.container(key="formations"):
+        answer = st.radio("Oynamak istediğiniz herhangi bir diziliş var mı?", ("Evet", "Hayır"), index=None,
+                          horizontal=True, key=f"ask-{key}")
+        wanted: Wanted = None
+        ready = answer == "Hayır"
+        if answer == "Evet":
+            picks = [
+                column.selectbox(f"{phase} oynamak istediğiniz diziliş", options, index=None,
+                                 format_func=lambda k: BY_KEY[k].name, placeholder="Diziliş ara ya da seç", key=f"{name}-{key}")
+                for column, phase, options, name in zip(
+                    st.columns(2), (IN_POSSESSION, OUT_OF_POSSESSION), (IP_FORMATIONS, OOP_FORMATIONS), ("ip", "oop"))
+            ]
+            ready = all(picks)
+            wanted = (picks[0], picks[1]) if ready else None
+            st.caption("Plan A bu dizilişlerle kurulur, uygulamanın kendi önerisi Plan B'de görünür.")
+        elif ready:
+            st.caption("İki planı da uygulama kadrona göre seçer.")
+        if st.button("Onayla", type="primary", disabled=not ready, key=f"confirm-{key}"):
+            st.session_state["confirmed"] = (key, wanted)
+        confirmed = st.session_state.get("confirmed")
+        if not confirmed or confirmed[0] != key:
+            return False, None
+        if not ready or confirmed[1] != wanted:
+            st.caption("Cevabın değişti. Aşağıdaki planlar son onayına ait; yenilemek için Onayla'ya bas.")
+    return True, confirmed[1]
 
 
 def main() -> None:
@@ -292,7 +330,10 @@ def main() -> None:
         return
     try:
         excluded, stars = pick_players(raw)
-        parsed, squad, rated, profile, (plan_a, plan_b) = analyse(raw, excluded, stars)
+        confirmed, wanted = ask_formations(raw)
+        if not confirmed:
+            return
+        parsed, squad, rated, profile, (plan_a, plan_b) = analyse(raw, excluded, stars, wanted)
     except MissingAttributesError as error:
         show_without_attributes(str(error), error.squad)
         return
@@ -313,11 +354,13 @@ def main() -> None:
 
     show_summary(squad, rated, profile)
     st.divider()
-    for tab, tactic, title in zip(
-        st.tabs(["Plan A (Ana Taktik)", "Plan B (Alternatif Taktik)"]), (plan_a, plan_b), ("Plan A", "Plan B")
-    ):
+    labels = ["Plan A (Senin Seçimin)" if wanted else "Plan A (Ana Taktik)",
+              "Plan B (Uygulamanın Önerisi)" if wanted and not plan_a.agrees else "Plan B (Alternatif Taktik)"]
+    if plan_a.agrees:
+        st.info("Seçtiğin dizilişler uygulamanın kendi önerisiyle aynı. Bu yüzden Plan B'de sıradaki en iyi alternatif var.")
+    for tab, tactic, title in zip(st.tabs(labels), (plan_a, plan_b), ("Plan A", "Plan B")):
         with tab:
-            show_tactic(tactic, title, raw, excluded, stars)
+            show_tactic(tactic, title, raw, excluded, stars, wanted)
 
 
 main()

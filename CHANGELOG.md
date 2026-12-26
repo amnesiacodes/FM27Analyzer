@@ -6,6 +6,9 @@ Her sürümde kullanıcıyı etkileyen değişiklikler, en yenisi üstte.
 
 ### Yeni
 
+- **Diziliş tercihi:** Planlar çıkmadan önce uygulama oynamak istediğin bir diziliş olup olmadığını soruyor. Evet dersen
+  topa sahipken ve top rakipteyken dizilişini aramalı listelerden seçiyorsun; Plan A senin seçiminle kuruluyor, Plan B
+  uygulamanın kendi önerisi oluyor. Hayır dersen iki planı da uygulama seçiyor.
 - **Takımın yıldızları:** İlk 11 ve diziliş hesabında oyuncunun yeteneği, maaşı, değeri ve statüsü de sayılıyor. En çok üç
   yıldız sayfanın üstündeki kutuda görünüyor, oradan ekleyip çıkarabiliyorsun.
 

@@ -21,7 +21,7 @@ from src.tactic_engine import choose_tactics
 from src import visualizer
 from src.visualizer import draw_tactic, phase_svg, short_role
 
-from .squads import best_tactics
+from .squads import best_tactics, confirm
 
 ROOT = Path(__file__).parent.parent
 SAMPLE = ROOT / "data" / "sample_squad.html"
@@ -311,6 +311,7 @@ def test_app_opens_newest_export(tmp_path, monkeypatch):
     assert latest_export().name == "yeni.html"
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
     app.sidebar.button[0].click().run()
+    confirm(app)
     assert not app.exception and not app.error and len(app.tabs) == 8
     assert "yeni.html" in app.sidebar.success[0].value
 
@@ -327,6 +328,7 @@ def test_app_runs_with_sample():
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
     assert not app.exception and app.info
     app.sidebar.button[0].click().run()
+    confirm(app)
     assert not app.exception and not app.error
     assert [t.label for t in app.tabs if t.label.startswith("Plan")] == ["Plan A (Ana Taktik)", "Plan B (Alternatif Taktik)"]
     app.multiselect[0].select("Can Özdemir").run()

@@ -156,7 +156,11 @@ ekleyebilirsin.
   denenir. Oyunun o sistem için önerdikleri küçük bir pay alır. Aynı 11 oyuncu iki dizilişte de yer alır, bu yüzden
   kimse uzak bir mevkiye gönderilmez ve her yer değişikliği biraz puan düşürür. Savunma özellikleri geride kalan
   kadroda topun arkasında daha kalabalık duran dizilişler öne çıkar.
-- **Plan B:** Sistemi ve topa sahipkenki dizilişi Plan A'dan farklı en iyi seçenektir. Farklı yaklaşımlı bir taktik ona 2 puandan
+- **Diziliş tercihin:** Kadro açılınca uygulama oynamak istediğin bir diziliş olup olmadığını sorar. Evet dersen Plan A
+  seçtiğin iki dizilişle kurulur; oyun sistemi, ilk 11, roller ve talimatlar onlara göre hesaplanır. Plan B, sen
+  karışmasaydın çıkacak olan Plan A'dır. Seçimin onunla aynıysa Plan B'de sıradaki en iyi alternatif görünür. Hiçbir çift
+  engellenmez; iki diziliş birbirine uzaksa uzağa koşacak oyuncular planda yazar.
+- **Plan B (tercih yoksa):** Sistemi ve topa sahipkenki dizilişi Plan A'dan farklı en iyi seçenektir. Farklı yaklaşımlı bir taktik ona 2 puandan
   yakınsa o tercih edilir.
 - **Oyun sistemi:** Sistemin dayandığı yönlerde kadro kendi seviyesinin üstündeyse o sistem puan kazanır. İlk 11'in
   kaldıramayacağı sistemler elenir. Örneğin Catenaccio yalnızca üç stoperli

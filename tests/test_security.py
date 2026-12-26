@@ -13,6 +13,8 @@ from src.parser import MissingAttributesError, SquadParseError, parse_squad
 from src.tactic_engine import choose_tactics
 from src.visualizer import draw_tactic
 
+from .squads import confirm
+
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "data" / "sample_squad.html"
 SOURCES = [ROOT / "app.py", *sorted((ROOT / "src").glob("*.py"))]
@@ -104,6 +106,7 @@ def test_player_name_cannot_load_remote_image(monkeypatch, tmp_path):
     monkeypatch.setenv("FM27_EXPORTS", str(tmp_path))
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
     app.sidebar.button[0].click().run()
+    confirm(app)
     assert app.warning and not any(re.search(r"(?<!\\)!\[", w.value) for w in app.warning)
 
 

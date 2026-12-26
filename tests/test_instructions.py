@@ -14,7 +14,7 @@ from src.parser import ATTRIBUTE_GROUPS, parse_squad
 from src.roles_config import BY_KEY, IP_FORMATIONS, OOP_FORMATIONS, PLAY_STYLES
 from src.tactic_engine import _MENTALITIES, choose_tactics, depth_effects, cuts_tens
 
-from .squads import best_tactics
+from .squads import best_tactics, confirm
 
 SAMPLE = Path(__file__).resolve().parents[1] / "data" / "sample_squad.html"
 WIDE = {"AML", "AMR", "AMC", "ML", "MR"}
@@ -233,6 +233,7 @@ def test_stars_come_from_ability_wage_and_status(squad):
 def test_app_builds_around_the_chosen_star():
     app = AppTest.from_file(str(SAMPLE.parents[1] / "app.py"), default_timeout=60).run()
     app.sidebar.button[-1].click().run()
+    confirm(app)
     app.multiselect[1].select("Leonardo Ricci").run()
     assert not app.exception and sum("Leonardo Ricci (" in m.value.replace("\\", "") for m in app.markdown if "**Yıldızlar:**" in m.value) == 2
     app.multiselect[0].select("Leonardo Ricci").run()
@@ -253,6 +254,7 @@ def test_starters_are_counted_in_their_natural_position(squad):
 def test_app_shows_mentality_and_all_instructions():
     app = AppTest.from_file(str(SAMPLE.parents[1] / "app.py"), default_timeout=60).run()
     app.sidebar.button[-1].click().run()
+    confirm(app)
     assert not app.exception and not app.error
     assert [m.value in dict(_MENTALITIES) for m in app.metric if m.label == "Zihniyet"] == [True, True]
     systems = {s.name for s in PLAY_STYLES}
