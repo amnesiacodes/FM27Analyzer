@@ -4,10 +4,17 @@ Her sürümde kullanıcıyı etkileyen değişiklikler, en yenisi üstte.
 
 ## Yayınlanmadı
 
+### Yeni
+
+- **Takımın yıldızları:** İlk 11 ve diziliş hesabında oyuncunun yeteneği, maaşı, değeri ve statüsü de sayılıyor. En çok üç
+  yıldız sayfanın üstündeki kutuda görünüyor, oradan ekleyip çıkarabiliyorsun.
+
 ### Değişen
 
 - **En iyi mevki hesaba katılıyor:** Dosyada "En İyi Mev" sütunu varsa oyuncu en iyi mevkisi dışında oynatılınca puan
   kaybediyor. Hiç oynayamadığı mevkide kayıp eskisinden daha büyük.
+- **Kadro derinliği daha gerçekçi:** Bir oyuncu en iyi mevkisinde tam, yan mevkilerinde yarım sayılıyor. Yan mevkileri çok
+  olan birkaç oyuncu artık dizilişi tek başına belirlemiyor.
 - **10 numaralar boşta kalmıyor:** Kadroda en az 4 kaliteli 10 numara varsa planlar 10 numaralı dizilişlerden seçiliyor.
   Kanat ve 10 numara bolluğu artık ayrı ayrı sayılıyor.
 

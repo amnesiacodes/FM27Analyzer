@@ -9,7 +9,9 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import linear_sum_assignment
 
-from .analyzer import DEPTH_GROUPS, METRICS, WEAK_ZONE_MARGIN, TeamProfile, foot_factor, role_score, team_profile
+from .analyzer import (
+    DEPTH_GROUPS, METRICS, WEAK_ZONE_MARGIN, TeamProfile, find_stars, foot_factor, role_score, star_shares, team_profile,
+)
 from .instructions_config import SETTINGS, Option, Setting
 from .parser import ATTRIBUTE_GROUPS, ATTRIBUTE_LABELS
 from .roles_config import (
@@ -38,6 +40,8 @@ DEPTH_RULES = {"forvet": (3.0, 1.5), "kanat": (2.0, 1.0), "10 numara": (2.0, 0.5
 DEPTH_LIMIT = 4.0
 # İlk 11 seviyesinde en az bu kadar 10 numara (ofansif orta saha) varsa 10 numarasız diziliş elenir.
 MANY_TENS = 4
+# Yıldızın adı ve değeri: önemi 1 olan oyuncu, ilk 11'e girdiğinde rol puanına bu kadar eklenmiş gibi sayılır (bkz. star_shares).
+STAR_GAIN = 8.0
 
 
 @dataclass(frozen=True)
@@ -122,6 +126,7 @@ class Tactic:
     instructions: list[Instruction]
     rationale: str
     weak_spots: list[WeakSpot]
+    star_note: str  # yıldızların bu plandaki yeri; yıldız yoksa boş
 
 
 # --- İlk 11 ------------------------------------------------------------------------
@@ -246,7 +251,7 @@ def depth_effects(formation: Formation, profile: TeamProfile) -> dict[str, float
     """Grup -> puan. Çok iyi forveti olan kadroda çift forvetli diziliş artı, tek forvetli diziliş eksi alır."""
     effects = {}
     for group, (_, normal) in DEPTH_GROUPS.items():
-        surplus = min(max((len(profile.starters[group]) - normal) / 2, -1.0), 1.0)
+        surplus = min(max((profile.depth[group] - normal) / 2, -1.0), 1.0)
         gain, typical = DEPTH_RULES[group]
         effects[group] = gain * surplus * (_uses(formation, group) - typical)
     return effects
@@ -268,9 +273,11 @@ def _cover_bonus(formation: Formation, profile: TeamProfile) -> float:
     return COVER_GAIN * need * (_cover(formation) - COVER_TYPICAL)
 
 
-def rank_tactics(squad: pd.DataFrame, profile: TeamProfile) -> tuple[Board, list[Candidate]]:
+def rank_tactics(squad: pd.DataFrame, profile: TeamProfile, importance: np.ndarray | None = None) -> tuple[Board, list[Candidate]]:
     """Oyundaki her sistemi, birlikte kullanılabilen tüm diziliş çiftleriyle dener; iyiden kötüye sıralar."""
     board, result = Board(squad), []
+    # Yalnızca oynayabildiği mevkilerde geçerli: yıldız, adı büyük diye uzak bir mevkiye yazılmaz.
+    gain = STAR_GAIN * (np.zeros(len(squad)) if importance is None else importance)
     bonuses = {
         key: min(max(sum(depth_effects(BY_KEY[key], profile).values()), -DEPTH_LIMIT), DEPTH_LIMIT)
         for key in {k for s in PLAY_STYLES for k in s.ip}
@@ -282,7 +289,8 @@ def rank_tactics(squad: pd.DataFrame, profile: TeamProfile) -> tuple[Board, list
             for oop_key in out_of_possession_options(system, ip):
                 oop = BY_KEY[oop_key]
                 matrix = _job_scores(board, system, ip, oop)
-                chosen = tuple(_pick(matrix).values())
+                fame = np.array([[s.position in p["positions"] for p in board.players] for s in ip.slots]) * gain
+                chosen = tuple(_pick(matrix + fame).values())
                 if not _playable(system, profile, ip, chosen, board):
                     continue
                 xi = float(matrix[range(11), chosen].sum()) / 11
@@ -292,12 +300,13 @@ def rank_tactics(squad: pd.DataFrame, profile: TeamProfile) -> tuple[Board, list
                 score += SUGGESTED_BONUS * (_preference(system.ip, ip_key) + _preference(system.oop, oop_key))
                 score += _cover_bonus(oop, profile)
                 score -= TRAVEL_COST * sum(1 - c for c in _closeness(ip, oop))
+                score += XI_WEIGHT * float(fame[range(11), chosen].sum()) / 11
                 result.append(Candidate(system, ip, oop, chosen, matrix, xi, style, bench,
                                         bonuses[ip_key], min(max(score, 0.0), 100.0)))
     return board, sorted(result, key=lambda c: c.score, reverse=True)
 
 
-def build_tactic(board: Board, c: Candidate, profile: TeamProfile) -> Tactic:
+def build_tactic(board: Board, c: Candidate, profile: TeamProfile, stars: Iterable[str] = ()) -> Tactic:
     """Adayın oyuncu, rol, zihniyet, talimat ve gerekçelerini yazar."""
     lineup = _assignments(board, c, dict(enumerate(c.chosen)))
     starters = board.squad.iloc[list(c.chosen)].reset_index(drop=True)
@@ -323,27 +332,41 @@ def build_tactic(board: Board, c: Candidate, profile: TeamProfile) -> Tactic:
         instructions=build_instructions(c.system, lineup, starters, mentality),
         rationale=_rationale(c.xi),
         weak_spots=_weak_spots(lineup, {p["name"]: p for p in starters.to_dict("records")}, c.xi),
+        star_note=_star_note(lineup, stars),
     )
 
 
-def choose_tactics(squad: pd.DataFrame, profile: TeamProfile | None = None) -> tuple[Tactic, Tactic]:
-    """(Plan A, Plan B) döndürür. Plan B'nin sistemi de topa sahipkenki dizilişi de Plan A'dan farklıdır."""
+def _preferred(ranked: list[Candidate], profile: TeamProfile) -> list[Candidate]:
+    """10 numara bolluğunu boşta bırakmayanlar; hiç yoksa hepsi."""
+    return [c for c in ranked if not cuts_tens(c.ip, profile)] or ranked
+
+
+def choose_tactics(squad: pd.DataFrame, profile: TeamProfile | None = None,
+                   stars: Iterable[str] | None = None) -> tuple[Tactic, Tactic]:
+    """(Plan A, Plan B) döndürür. Plan B'nin sistemi de topa sahipkenki dizilişi de Plan A'dan farklıdır.
+
+    `stars` verilmezse takımın yıldızları dosyadan bulunur. Verilirse listedekiler tam önemli sayılır, dosyadan bulunup
+    listede olmayanlar hiç sayılmaz.
+    """
     if len(squad) < 11:
         raise ValueError(f"Taktik kurmak için en az 11 oyuncu gerekiyor, dosyada {len(squad)} oyuncu okundu.")
     profile = profile or team_profile(squad)
-    board, ranked = rank_tactics(squad, profile)
-    keeps_tens = [c for c in ranked if not cuts_tens(c.ip, profile)]
-    plan_a = (keeps_tens or ranked)[0]
+    found = find_stars(squad)
+    stars = found if stars is None else list(stars)
+    importance = star_shares(squad).mask(squad["name"].isin(found), 0.0).mask(squad["name"].isin(stars), 1.0)
+    board, ranked = rank_tactics(squad, profile, importance.to_numpy())
+
+    plan_a = _preferred(ranked, profile)[0]
 
     def differs(c: Candidate) -> bool:
         return c.system is not plan_a.system and c.ip is not plan_a.ip
 
-    others = [c for c in keeps_tens if differs(c)] or [c for c in ranked if differs(c)]
+    others = _preferred([c for c in ranked if differs(c)], profile)
     contrast = [
         c for c in others
         if c.system.approach != plan_a.system.approach and others[0].score - c.score <= CONTRAST_MARGIN
     ]
-    return build_tactic(board, plan_a, profile), build_tactic(board, (contrast or others)[0], profile)
+    return build_tactic(board, plan_a, profile, stars), build_tactic(board, (contrast or others)[0], profile, stars)
 
 
 # --- Oyun sistemi ------------------------------------------------------------------
@@ -809,6 +832,15 @@ def _oop_reason(c: Candidate, lineup: list[Assignment], profile: TeamProfile) ->
 
 def _rationale(xi: float) -> str:
     return f"Oyundaki 10 sistem içinde kadrona en uygun seçeneklerden biri; ilk 11'in rollerine uyumu %{xi:.0f}."
+
+
+def _star_note(lineup: list[Assignment], stars: Iterable[str]) -> str:
+    """Yıldızların bu plandaki yeri; ilk 11'e giremeyen de yazılır."""
+    places = {a.player: a.position_label for a in lineup}
+    placed = [f"{name} ({places[name]})" for name in stars if name in places]
+    out = [name for name in stars if name not in places]
+    note = f"Hesapta ağırlığı yüksek oyuncular: {', '.join(placed)}." if placed else ""
+    return f"{note} {', '.join(out)} ek puana rağmen ilk 11'e giremedi.".strip() if out else note
 
 
 def _weak_reason(a: Assignment, player: dict, xi: float) -> str:

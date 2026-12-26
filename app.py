@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import re
 from pathlib import Path
@@ -9,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from src.analyzer import rate_players, team_profile, zone_depth
+from src.analyzer import MAX_STARS, find_stars, rate_players, team_profile, zone_depth
 from src.exports import latest_export
 from src.instructions_config import CARDS, IN_POSSESSION, OUT_OF_POSSESSION, Card
 from src.parser import MissingAttributesError, ParsedSquad, SquadParseError, parse_squad
@@ -50,15 +51,15 @@ st.set_page_config(page_title="FM27 Kadro ve Taktik Analizi", page_icon="⚽", l
 
 
 @st.cache_data(show_spinner="Kadro inceleniyor...", max_entries=8)
-def analyse(raw: bytes, excluded: tuple[str, ...]):
+def analyse(raw: bytes, excluded: tuple[str, ...], stars: tuple[str, ...]):
     parsed = parse_squad(raw)
     squad = parsed.df[~parsed.df["name"].isin(excluded)].reset_index(drop=True)
     profile = team_profile(squad)
-    return parsed, squad, rate_players(squad), profile, choose_tactics(squad, profile)
+    return parsed, squad, rate_players(squad), profile, choose_tactics(squad, profile, stars)
 
 
 @st.cache_data(show_spinner=False, max_entries=16)
-def tactic_maps(_tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...]) -> tuple[bytes, bytes, bytes]:
+def tactic_maps(_tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...], stars: tuple[str, ...]) -> tuple[bytes, bytes, bytes]:
     """(topa sahipken SVG, top rakipteyken SVG, indirilecek PNG)"""
     png = io.BytesIO()
     draw_tactic(_tactic, title).savefig(png, format="png", dpi=200, facecolor=BACKGROUND)
@@ -154,7 +155,7 @@ def lineup_table(tactic: Tactic) -> pd.DataFrame:
     )
 
 
-def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...]) -> None:
+def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...], stars: tuple[str, ...]) -> None:
     slug = title.replace(" ", "-").lower()  # style.css'teki kutuların adı
     st.subheader(tactic.system.name)
     st.caption("Oyundaki Yeni Taktik Oluştur ekranında sırayla bunları seç:")
@@ -175,6 +176,8 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
     with why.container(key=f"why-{slug}", height="stretch"):
         st.markdown("**Neden bu taktik?**")
         st.markdown(plain(tactic.rationale))
+        if tactic.star_note:
+            st.markdown(f"**Yıldızlar:** {plain(tactic.star_note)}")
     with zones.container(key=f"weak-{slug}", height="stretch"):
         st.markdown(f"**Zayıf bölgeler**\n{weak or chr(10) + 'Belirgin zayıf bölge yok.'}")
     with st.expander("Detaylar"):
@@ -189,7 +192,7 @@ def show_tactic(tactic: Tactic, title: str, raw: bytes, excluded: tuple[str, ...
         for label, value, english, _, reason in steps:
             st.markdown(f"**{label}: {plain(value)}** ({plain(english)})  \n{plain(reason)}")
 
-    in_possession, out_of_possession, png = tactic_maps(tactic, title, raw, excluded)
+    in_possession, out_of_possession, png = tactic_maps(tactic, title, raw, excluded, stars)
     with st.container(key=f"frame-{slug}"):
         show_maps({IN_POSSESSION: in_possession, OUT_OF_POSSESSION: out_of_possession})
         st.caption("Halkanın dolu kısmı oyuncunun role uyumudur. Mavi halkalar zayıf bölgeleri gösterir.")
@@ -264,6 +267,22 @@ def show_without_attributes(message: str, parsed: ParsedSquad) -> None:
     st.dataframe(zone_depth(parsed.df), hide_index=True, width="stretch")
 
 
+def pick_players(raw: bytes) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """(kadro dışı kalanlar, hesapta ek puan alan yıldızlar)"""
+    df = parse_squad(raw).df
+    names = sorted(df["name"].unique())
+    left, right = st.columns(2)
+    excluded = left.multiselect("Kadro dışı (sakat, cezalı, satılık)", names, placeholder="Oyuncu seç")
+    # Anahtar dosyaya bağlı: yeni kadro açılınca seçim o kadronun yıldızlarıyla başlar.
+    stars = right.multiselect(
+        "Takımın yıldızları", names, default=find_stars(df), max_selections=MAX_STARS, placeholder="Oyuncu seç",
+        key=f"stars-{hashlib.sha256(raw).hexdigest()[:12]}",
+        help="Bu oyuncular ilk 11 ve diziliş hesabında ek puan alır; nerede oynayacakları özelliklerinden çıkar. Dosyadaki yetenek, maaş, değer ve statüye göre seçilir; "
+             "istediğin oyuncuyu ekleyip çıkarabilirsin.",
+    )
+    return tuple(excluded), tuple(name for name in stars if name not in excluded)
+
+
 def main() -> None:
     st.html(STYLE)
     st.title("FM27 Kadro ve Taktik Analizi")
@@ -272,9 +291,8 @@ def main() -> None:
         st.info("Soldan FM kadro dosyanı yükle ya da **Örnek Kadroyla Test Et** butonuna bas.")
         return
     try:
-        names = sorted(parse_squad(raw).df["name"].unique())
-        excluded = tuple(st.multiselect("Kadro dışı (sakat, cezalı, satılık)", names, placeholder="Oyuncu seç"))
-        parsed, squad, rated, profile, (plan_a, plan_b) = analyse(raw, excluded)
+        excluded, stars = pick_players(raw)
+        parsed, squad, rated, profile, (plan_a, plan_b) = analyse(raw, excluded, stars)
     except MissingAttributesError as error:
         show_without_attributes(str(error), error.squad)
         return
@@ -299,7 +317,7 @@ def main() -> None:
         st.tabs(["Plan A (Ana Taktik)", "Plan B (Alternatif Taktik)"]), (plan_a, plan_b), ("Plan A", "Plan B")
     ):
         with tab:
-            show_tactic(tactic, title, raw, excluded)
+            show_tactic(tactic, title, raw, excluded, stars)
 
 
 main()

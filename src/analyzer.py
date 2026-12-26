@@ -66,8 +66,11 @@ DEPTH_GROUPS: dict[str, tuple[frozenset[str], int]] = {
     "10 numara": (frozenset({"AMC"}), 1),
     "merkez orta saha": (frozenset({"DM", "MC"}), 4),
 }
+SIDE_JOB = 0.5  # en iyi mevkisi başka grupta olan oyuncu, derinlik hesabında yarım oyuncudur
 STARTER_MARGIN = 6  # en iyi 11 oyuncunun ortalamasına bu kadar yakın olan "ilk 11 seviyesinde" sayılır
 WEAK_ZONE_MARGIN = 4  # bölge puanı takım ortalamasının bu kadar altındaysa "kalite düşük"
+MAX_STARS = 3
+STAR_SHARE = 0.8  # yıldız sayılmak için toplanabilecek işaret puanının en az bu kadarı
 
 
 @dataclass
@@ -79,6 +82,7 @@ class TeamProfile:
     zones: pd.DataFrame
     weak_zones: list[str]
     starters: dict[str, list[str]]  # grup -> o grupta ilk 11 seviyesinde oynayabilen oyuncular, iyiden kötüye
+    depth: dict[str, float]  # grup -> aynı oyuncuların sayısı; en iyi mevkisi başka yerde olan SIDE_JOB kadar sayılır
 
 
 @dataclass(frozen=True)
@@ -212,6 +216,47 @@ def starter_depth(rated: pd.DataFrame) -> dict[str, list[str]]:
     return result
 
 
+def group_depth(squad: pd.DataFrame, starters: dict[str, list[str]]) -> dict[str, float]:
+    """Grup -> kadro derinliği. En iyi mevki sütunu yoksa herkes tam sayılır.
+
+    Örneğin kanatta da oynayabilen bir 10 numara 10 numarada tam, kanatta yarım sayılır; yoksa yan mevkileri çok olan
+    birkaç oyuncu dizilişi tek başına belirlerdi.
+    """
+    main = dict(zip(squad["name"], squad["main"])) if "main" in squad else {}
+    return {
+        group: sum(1.0 if not main.get(n) or DEPTH_GROUPS[group][0].intersection(main[n]) else SIDE_JOB for n in names)
+        for group, names in starters.items()
+    }
+
+
+def star_shares(squad: pd.DataFrame) -> pd.Series:
+    """Oyuncu -> takım için önemi (0-1).
+
+    Oyundaki yetenek yıldızı (en yüksekse 2, yarım yıldız gerisi 1), maaş ve piyasa değeri (ilk üçteyse 1'er) ile
+    "Yıldız Oyuncu" statüsü (1) toplanıp en yüksek toplama bölünür. Dosyada bunların en az ikisi yoksa herkes 0 alır.
+    """
+    points, possible, signals = pd.Series(0.0, index=squad.index), 0, 0
+    if "ability" in squad and squad["ability"].nunique() > 1:
+        gap = squad["ability"].max() - squad["ability"]
+        points += 2.0 * (gap == 0) + 1.0 * ((gap > 0) & (gap <= 0.5))
+        possible, signals = possible + 2, signals + 1
+    for column in ("wage", "value"):
+        if column in squad and squad[column].nunique() > 1:
+            points += 1.0 * (squad[column] >= squad[column].nlargest(MAX_STARS).min())
+            possible, signals = possible + 1, signals + 1
+    if "star_status" in squad and squad["star_status"].any():
+        points += 1.0 * squad["star_status"]
+        possible, signals = possible + 1, signals + 1
+    return points / possible if signals >= 2 else points * 0.0
+
+
+def find_stars(squad: pd.DataFrame) -> list[str]:
+    """Takımın yıldızları, en önemlisi başta. Önemi STAR_SHARE'in altında kalan yıldız sayılmaz."""
+    share = star_shares(squad)
+    order = share[share >= STAR_SHARE].sort_values(ascending=False, kind="stable").index[:MAX_STARS]
+    return squad.loc[order, "name"].tolist()
+
+
 def team_profile(squad: pd.DataFrame) -> TeamProfile:
     rated = rate_players(squad)
     core = rated.head(CORE_SIZE)
@@ -221,6 +266,7 @@ def team_profile(squad: pd.DataFrame) -> TeamProfile:
     ranked = sorted(metrics, key=relative.__getitem__, reverse=True)
     top, bottom = ranked[:3], ranked[3:][::-1][:3]
     zones = _zone_table(rated)
+    starters = starter_depth(rated)
     return TeamProfile(
         metrics=metrics,
         relative=relative,
@@ -228,5 +274,6 @@ def team_profile(squad: pd.DataFrame) -> TeamProfile:
         weaknesses=[(METRICS[k].label, metrics[k], relative[k]) for k in bottom],
         zones=zones,
         weak_zones=[f"{r['Bölge']} ({r['Durum']})" for _, r in zones.iterrows() if r["Durum"] != "yeterli"],
-        starters=starter_depth(rated),
+        starters=starters,
+        depth=group_depth(rated, starters),
     )

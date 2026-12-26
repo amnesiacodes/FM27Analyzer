@@ -176,6 +176,14 @@ def test_playing_away_from_the_best_position_costs_points():
     assert best_pair({**ten, "positions": ["AMC"]}, "ST").score < 0.8 * 75  # hiç oynayamadığı mevkide kayıp çok daha büyük
 
 
+@pytest.mark.parametrize("text,amount", [
+    ("£918B aylık", 918_000), ("£1,5B aylık", 1_500), ("£150K p/w", 150_000), ("£1,250 p/w", 1_250), ("€20M - €30M", 25_000_000),
+    ("4.0-5.0", 4.5), ("3.5", 3.5), ("-", 0), ("", 0),
+])
+def test_amounts(text, amount):
+    assert parser.parse_amount(text) == amount
+
+
 def test_best_position_column_is_optional(squad):
     assert all(main == [] for main in squad["main"])
     soup = BeautifulSoup(SAMPLE.read_text("utf-8"), "lxml")

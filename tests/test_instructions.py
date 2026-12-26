@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from src.analyzer import DEPTH_GROUPS, team_profile
+from src.analyzer import DEPTH_GROUPS, best_role, find_stars, team_profile
 from src.instructions_config import (
     _LIKELY_OPTIONS, _SCREEN_CARDS, _SCREEN_OPTIONS, _SOURCED_OPTIONS, CARDS, IN_POSSESSION, SETTINGS,
 )
@@ -186,6 +186,57 @@ def test_central_depth_without_wingers_brings_a_central_plan(squad):
     central = central[[not {"AML", "AMR", "ML", "MR"}.intersection(p) for p in central["positions"]]]
     central = central.reset_index(drop=True)
     assert choose_tactics(central)[0].formation.count("AML", "AMR", "ML", "MR") == 0
+
+
+def test_star_weight_decides_close_calls_only(squad):
+    """Yıldız, yakın puanlı rakibinin yerine geçer; çok geride kalan oyuncu yalnızca adı yüzünden ilk 11'e giremez."""
+    slots = {a.player: a.ip_slot.position for a in choose_tactics(squad)[0].lineup}
+    starter = next(n for n, position in slots.items() if position == "ST")
+    row = squad[squad["name"] == starter]
+    skills = [a for group in ATTRIBUTE_GROUPS.values() for a in group]
+    for drop, plays in ((1, True), (6, False)):
+        rival = row.assign(name="Rakip", **{a: (row[a] - drop).clip(lower=1) for a in skills})
+        # Diziliş ikinci forvete yer açmasın diye asıl oyuncunun bir eşi daha var.
+        both = pd.concat([squad, row.assign(name="Eş"), rival], ignore_index=True)
+        assert "Rakip" not in {a.player for a in choose_tactics(both, stars=[])[0].lineup}
+        plan = choose_tactics(both, stars=["Rakip"])[0]
+        assert ("Rakip" in {a.player for a in plan.lineup}) is plays
+        assert ("giremedi" in plan.star_note) is not plays
+
+
+def test_side_positions_count_half_in_depth(squad):
+    """Yan mevkileri olan 10 numaralar kanatta ve forvette bolluk gibi görünmez."""
+    deep = with_depth(squad, "10 numara", 3)
+    wide = deep.assign(positions=[sorted({*p, "AMR", "ST"}) if "AMC" in p else p for p in deep["positions"]])
+    full, half = team_profile(wide), team_profile(wide.assign(main=[["AMC"] if "AMC" in p else p for p in wide["positions"]]))
+    assert full.depth == {g: len(names) for g, names in full.starters.items()}
+    assert half.depth["10 numara"] == full.depth["10 numara"]
+    assert half.depth["forvet"] < full.depth["forvet"] and half.depth["kanat"] < full.depth["kanat"]
+
+
+def test_stars_that_share_one_position_do_not_break_the_plans(squad):
+    keepers = [n for n, p in zip(squad["name"], squad["positions"]) if p == ["GK"]][:2]
+    for plan in choose_tactics(squad, stars=keepers):
+        assert "giremedi" in plan.star_note and len({a.player for a in plan.lineup}) == 11
+
+
+def test_stars_come_from_ability_wage_and_status(squad):
+    assert find_stars(squad) == []  # örnek dosyada bu sütunlar yok
+    known = squad.assign(ability=3.0, wage=range(1, len(squad) + 1), star_status=False)
+    first, rich = squad["name"].iloc[0], squad["name"].iloc[-1]
+    known.loc[known["name"] == first, ["ability", "wage", "star_status"]] = [4.0, 99, True]
+    assert find_stars(known) == [first]
+    assert rich not in find_stars(known)  # yalnızca maaşı yüksek olan yıldız sayılmaz
+    assert find_stars(squad.assign(wage=known["wage"])) == []
+
+
+def test_app_builds_around_the_chosen_star():
+    app = AppTest.from_file(str(SAMPLE.parents[1] / "app.py"), default_timeout=60).run()
+    app.sidebar.button[-1].click().run()
+    app.multiselect[1].select("Leonardo Ricci").run()
+    assert not app.exception and sum("Leonardo Ricci (" in m.value.replace("\\", "") for m in app.markdown if "**Yıldızlar:**" in m.value) == 2
+    app.multiselect[0].select("Leonardo Ricci").run()
+    assert not app.exception and not any("**Yıldızlar:**" in m.value for m in app.markdown)
 
 
 def test_depth_rewards_only_formations_that_use_it(squad):

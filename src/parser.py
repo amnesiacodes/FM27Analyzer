@@ -74,6 +74,10 @@ META = {
     "age": ["Age", "Yaş"],
     "position": ["Position", "Positions", "Pos", "Mevki", "Mevkii", "Mevkiler", "Pozisyon"],
     "main_position": ["Best Pos", "Best Position", "En İyi Mev", "En İyi Mevki"],
+    "ability": ["Ability", "Yetenek"],
+    "wage": ["Wage", "Wages", "Salary", "Maaş"],
+    "value": ["Value", "Transfer Value", "Değer", "Piyasa Değeri", "Transfer Değeri"],
+    "status": ["Playing Time", "Agreed Playing Time", "Forma Süresi"],
     "foot": ["Preferred Foot", "Foot", "Tercih Edilen Ayak", "Kullandığı Ayak", "Ayak"],
 }
 ATTRIBUTE_GROUPS = {"Teknik": TECHNICAL, "Zihinsel": MENTAL, "Fiziksel": PHYSICAL, "Kalecilik": GOALKEEPING}
@@ -143,6 +147,7 @@ _LINES = {
     "st": "ST", "s": "ST", "f": "ST", "fw": "ST", "sf": "ST", "snt": "ST", "fv": "ST",
     "santrafor": "ST", "forvet": "ST",
 }
+_STAR_STATUS = {fold("Yıldız Oyuncu"), fold("Star Player")}
 _WHOLE = {
     "stoper": ["DC"], "sagbek": ["DR"], "solbek": ["DL"],
     "sagkanatbek": ["WBR"], "solkanatbek": ["WBL"],
@@ -187,6 +192,17 @@ def _parse_foot(text: str) -> str:
     if key.startswith(("left", "sol")):
         return "L"
     return "R" if key.startswith(("right", "sag")) else ""
+
+
+_AMOUNT = re.compile(r"(\d+(?:[.,]\d+)?)\s*(mn|m|bin|b|k)?(?![a-zğıöşü])", re.I)
+_SCALE = {"m": 1e6, "mn": 1e6, "b": 1e3, "bin": 1e3, "k": 1e3}
+
+
+def parse_amount(text: str) -> float:
+    """'£1,5B aylık' -> 1500, '£20M - £30M' -> 25 milyon, '4.0-5.0' -> 4.5; okunamazsa 0. Türkçe oyunda B bin demektir."""
+    text = re.sub(r"(?<=\d)[.,](?=\d{3}(?!\d))", "", str(text or ""))  # binlik ayırıcı
+    found = [float(n.replace(",", ".")) * _SCALE.get(unit.lower(), 1) for n, unit in _AMOUNT.findall(text)[:2]]
+    return sum(found) / len(found) if found else 0.0
 
 
 # --- Dosya okuma -------------------------------------------------------------------
@@ -290,6 +306,8 @@ def parse_squad(source: bytes | str | Path) -> ParsedSquad:
                 "positions": positions,
                 "main": [p for p in parse_positions(cell(row, "main_position")) if p in positions],  # sütun yoksa boş
                 "foot": _parse_foot(cell(row, "foot")),
+                **{key: parse_amount(cell(row, key)) for key in ("ability", "wage", "value")},
+                "star_status": fold(cell(row, "status")) in _STAR_STATUS,
                 **{a: to_attribute(cell(row, a)) for a in ATTRIBUTES},
             }
         )

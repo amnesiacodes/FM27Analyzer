@@ -135,12 +135,18 @@ ekleyebilirsin.
 - **`-` olan özellikler** 0 yazılır ve "bilinmiyor" sayılır. `12-15` gibi aralıkların ortası alınır.
 - **İlk 11:** Toplam uyumu en yüksek yapan dağılım seçilir. Bu yüzden bir oyuncu tek başına en iyi olduğu
   mevki yerine takıma daha çok kazandırdığı mevkiye yazılabilir.
-- **Taktik puanı:** %70 ilk 11, %20 kadronun oyun sistemine uygunluğu, %10 yedek kalitesi, artı kadro derinliği puanı.
+- **Taktik puanı:** %70 ilk 11, %20 kadronun oyun sistemine uygunluğu, %10 yedek kalitesi, artı kadro derinliği
+  ve yıldız oyuncu puanı.
 - **Kadro derinliği:** En iyi 11 oyuncunun ortalamasına 6 puandan yakın olan oyuncu "ilk 11 seviyesinde" sayılır.
   Forvet, kanat, 10 numara (ofansif orta saha) ve merkez orta sahada bu oyuncuların sayısı beklenenden fazlaysa o
   mevkiyi çok kullanan dizilişler puan kazanır, az kullananlar kaybeder (en çok 4 puan). Birden çok mevkide oynayabilen
-  oyuncu her birinde sayılır. Örneğin 3-4 iyi forvet çift forvetli dizilişleri öne çıkarır. Bu seviyede en az 4 tane
+  oyuncu en iyi mevkisinde tam, ötekilerde yarım sayılır. Örneğin 3-4 iyi forvet çift forvetli dizilişleri öne çıkarır. Bu seviyede en az 4 tane
   10 numara varsa 10 numarasız dizilişler, başka uygun seçenek varken önerilmez.
+- **Takımın yıldızları:** Oyuncunun yeteneği (**Yetenek**), maaşı, piyasa değeri ve statüsü (**Forma Süresi**: Yıldız
+  Oyuncu) 0 ile 1 arasında bir öneme çevrilir. İlk 11 ve diziliş seçilirken önemi 1 olan oyuncu, oynayabildiği
+  mevkilerde rol puanına 8 puan eklenmiş gibi sayılır. Yani adı büyük oyuncu yakın puanlı rakibinin önüne geçer ama çok
+  geride kaldığı bir yere yazılmaz. Bu sütunların en az ikisi yoksa kimse ek puan almaz. Dünya çapındaki ün dosyada
+  yazmaz, bu yüzden sayfanın üstündeki **Takımın yıldızları** kutusundan oyuncu ekleyip çıkarabilirsin.
 - **Dizilişler:** Her plan, oyundaki "Yeni Taktik Oluştur" ekranının üç adımını verir: oyun sistemi, topa sahipken
   diziliş, top rakipteyken diziliş. Oyundaki 10 sistem, 12 hücum ve 10 savunma dizilişinden birbirine uyanların hepsi
   denenir. Oyunun o sistem için önerdikleri küçük bir pay alır. Aynı 11 oyuncu iki dizilişte de yer alır, bu yüzden
